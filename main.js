@@ -7,8 +7,91 @@ const defaultProjectPath = () => isSmokeTest
   ? path.join(app.getPath('temp'), 'inkwell-smoke-test.json')
   : path.join(app.getPath('userData'), 'book-project.json');
 
+const RELEASES_URL = 'https://github.com/bumbull444-maker/BookMaker/releases/latest';
+const isPortable = !!process.env.PORTABLE_EXECUTABLE_FILE;
+
 let mainWindow = null;
 let lastState = null;
+let autoUpdater = null;
+let manualUpdateCheck = false;
+
+function sendUpdateStatus(status) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update:status', status);
+}
+
+function showUpdateMessage(options) {
+  if (!mainWindow || mainWindow.isDestroyed()) return Promise.resolve({ response: 1 });
+  return dialog.showMessageBox(mainWindow, Object.assign({ buttons: ['OK'], defaultId: 0 }, options));
+}
+
+function setupUpdater() {
+  if (isSmokeTest || !app.isPackaged) return;
+  ({ autoUpdater } = require('electron-updater'));
+  autoUpdater.autoDownload = !isPortable;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('checking-for-update', () => sendUpdateStatus({ state: 'checking' }));
+
+  autoUpdater.on('update-available', (info) => {
+    sendUpdateStatus({ state: 'available', version: info.version });
+    if (isPortable) {
+      showUpdateMessage({
+        type: 'info',
+        title: 'Доступно обновление',
+        message: `Вышла версия Чернильницы ${info.version}.`,
+        detail: 'Портативная версия обновляется вручную: скачайте новый файл со страницы релизов.',
+        buttons: ['Открыть страницу релизов', 'Позже'],
+        cancelId: 1
+      }).then(({ response }) => { if (response === 0) shell.openExternal(RELEASES_URL); });
+    }
+    manualUpdateCheck = false;
+  });
+
+  autoUpdater.on('update-not-available', () => {
+    sendUpdateStatus({ state: 'latest' });
+    if (manualUpdateCheck) {
+      showUpdateMessage({ type: 'info', title: 'Обновления', message: 'У вас последняя версия Чернильницы.', detail: `Текущая версия: ${app.getVersion()}` });
+    }
+    manualUpdateCheck = false;
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    sendUpdateStatus({ state: 'downloading', percent: Math.round(progress.percent) });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    sendUpdateStatus({ state: 'ready', version: info.version });
+    showUpdateMessage({
+      type: 'question',
+      title: 'Обновление загружено',
+      message: `Чернильница ${info.version} готова к установке.`,
+      detail: 'Перезапустить приложение и установить обновление сейчас? Ваши проекты не будут затронуты.',
+      buttons: ['Перезапустить', 'Позже'],
+      cancelId: 1
+    }).then(({ response }) => { if (response === 0) autoUpdater.quitAndInstall(); });
+  });
+
+  autoUpdater.on('error', (err) => {
+    sendUpdateStatus({ state: 'error', message: err.message });
+    if (manualUpdateCheck) {
+      showUpdateMessage({ type: 'warning', title: 'Обновления', message: 'Не удалось проверить обновления.', detail: err.message });
+    }
+    manualUpdateCheck = false;
+  });
+}
+
+function checkForUpdates(manual) {
+  if (!autoUpdater) {
+    if (manual) {
+      showUpdateMessage({ type: 'info', title: 'Обновления', message: 'Проверка обновлений доступна в установленной версии приложения.' });
+    }
+    return;
+  }
+  manualUpdateCheck = !!manual;
+  autoUpdater.checkForUpdates().catch((err) => {
+    console.error('Проверка обновлений не удалась:', err);
+  });
+}
 
 function writeJsonAtomic(filePath, data) {
   const dir = path.dirname(filePath);
@@ -132,13 +215,15 @@ function buildMenu() {
     {
       label: 'Справка',
       submenu: [
+        { label: 'Проверить обновления…', click: () => checkForUpdates(true) },
+        { type: 'separator' },
         {
           label: 'О приложении',
           click: () => dialog.showMessageBox(mainWindow, {
             type: 'info',
             title: 'Чернильница',
-            message: 'Чернильница — студия писателя',
-            detail: 'Редактор, структура книги, персонажи и связи, лор, идеи и повествование.\nПроекты сохраняются локально в JSON.'
+            message: `Чернильница — студия писателя, версия ${app.getVersion()}`,
+            detail: 'Редактор, структура книги, персонажи и связи, лор, идеи, повествование и карта мира.\nПроекты сохраняются локально в JSON.'
           })
         }
       ]
@@ -200,10 +285,14 @@ ipcMain.handle('dialog:exportImage', async (_event, { base64, defaultName }) => 
 
 ipcMain.handle('app:defaultPath', () => defaultProjectPath());
 ipcMain.handle('app:openExternal', (_event, url) => shell.openExternal(url));
+ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('update:check', () => checkForUpdates(true));
 
 app.whenReady().then(() => {
   buildMenu();
   createWindow();
+  setupUpdater();
+  if (autoUpdater) setTimeout(() => checkForUpdates(false), 5000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

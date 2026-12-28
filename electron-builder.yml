@@ -11,6 +11,11 @@ files:
   - renderer/**
 asar: true
 npmRebuild: false
+publish:
+  provider: github
+  owner: bumbull444-maker
+  repo: BookMaker
+  releaseType: release
 win:
   icon: assets/inkwell.ico
   target:

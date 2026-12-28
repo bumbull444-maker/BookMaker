@@ -176,8 +176,31 @@
     }
   }
 
+  function handleUpdateStatus(status) {
+    const el = document.getElementById('rail-version');
+    if (!el) return;
+    const version = el.getAttribute('data-version') || '';
+    const label = {
+      checking: 'проверка обновлений…',
+      available: 'найдено обновление ' + (status.version || ''),
+      downloading: 'загрузка обновления ' + (status.percent || 0) + '%',
+      ready: 'обновление ' + (status.version || '') + ' готово',
+      latest: 'последняя версия',
+      error: 'обновления недоступны'
+    }[status.state];
+    el.textContent = 'Версия ' + version + (label ? ' · ' + label : '');
+    if (status.state === 'available') BS.toast('Доступна версия ' + status.version + ', загружаем…');
+  }
+
   function bindChrome() {
     const titleInput = document.getElementById('book-title');
+    if (window.desktop && window.desktop.appVersion) {
+      window.desktop.appVersion().then((v) => {
+        const el = document.getElementById('rail-version');
+        if (el) { el.setAttribute('data-version', v); el.textContent = 'Версия ' + v; }
+      });
+      window.desktop.onUpdateStatus(handleUpdateStatus);
+    }
     titleInput.addEventListener('input', () => {
       const val = titleInput.value;
       BS.Store.update((s) => { s.meta.title = val; }, 'quiet');
