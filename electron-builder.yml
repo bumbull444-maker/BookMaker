@@ -1,0 +1,29 @@
+appId: com.inkwell.bookstudio
+productName: Чернильница
+copyright: Copyright © 2026 bumbull444-maker
+directories:
+  output: dist
+files:
+  - main.js
+  - preload.js
+  - package.json
+  - assets/**
+  - renderer/**
+asar: true
+npmRebuild: false
+win:
+  icon: assets/inkwell.ico
+  target:
+    - nsis
+    - portable
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Чернильница
+  uninstallDisplayName: Чернильница
+  artifactName: InkWell-Setup-${version}.exe
+portable:
+  artifactName: InkWell-Portable-${version}.exe

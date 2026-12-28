@@ -1,0 +1,34 @@
+{
+  "name": "inkwell-book-studio",
+  "version": "1.0.0",
+  "description": "Чернильница — десктопная студия для написания книг: редактор с листами A4 и сносками, структура, персонажи и связи, лор, идеи, повествование, карта мира",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke-test": "electron . --smoke-test",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable"
+  },
+  "keywords": [
+    "electron",
+    "book",
+    "writing",
+    "novel",
+    "edge",
+    "worldbuilding",
+    "inkwell"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bumbull444-maker/BookMaker.git"
+  },
+  "author": "bumbull444-maker",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true
+  }
+}

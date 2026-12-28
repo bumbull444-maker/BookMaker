@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>Чернильница — студия писателя</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="rail">
+      <div class="brand">
+        <div class="brand-mark">✒</div>
+        <div>
+          <div class="brand-title">Чернильница</div>
+          <div class="brand-sub">студия писателя</div>
+        </div>
+      </div>
+
+      <nav id="nav" class="nav" aria-label="Разделы"></nav>
+
+      <div class="rail-footer">
+        <div class="rail-stat"><span id="rail-words">0</span> слов в рукописи</div>
+        <div class="rail-stat"><span id="rail-beats">0</span> сюжетных узлов</div>
+        <div class="rail-stat muted" id="rail-updated">—</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <input id="book-title" class="book-title-input" type="text" aria-label="Название книги" placeholder="Название книги" />
+          <span id="save-indicator" class="save-indicator">Сохранено</span>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-search" class="btn btn-ghost" title="Глобальный поиск (Ctrl+K)">⌕ Поиск</button>
+          <button id="btn-save" class="btn btn-ghost" title="Сохранить (Ctrl+S)">Сохранить</button>
+          <button id="btn-export" class="btn btn-ghost" title="Экспорт рукописи (Ctrl+E)">Экспорт ▾</button>
+        </div>
+      </header>
+      <main id="view" class="view"></main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <script src="core.js"></script>
+  <script src="ui.js"></script>
+  <script src="editor.js"></script>
+  <script src="structure.js"></script>
+  <script src="characters.js"></script>
+  <script src="lore.js"></script>
+  <script src="ideas.js"></script>
+  <script src="narrative.js"></script>
+  <script src="worldmap.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
