@@ -56,9 +56,12 @@
     return { x: sum.x / points.length, y: sum.y / points.length };
   }
 
-  function backgroundMarkup(bg) {
+  function backgroundMarkup(bg, image) {
     let out = '';
-    if (bg === 'parchment') {
+    if (bg === 'custom' && image) {
+      out = '<rect width="' + MAP_W + '" height="' + MAP_H + '" fill="#ffffff" />' +
+        '<image href="' + BS.esc(image) + '" x="0" y="0" width="' + MAP_W + '" height="' + MAP_H + '" preserveAspectRatio="xMidYMid slice" />';
+    } else if (bg === 'parchment') {
       out = '<rect width="' + MAP_W + '" height="' + MAP_H + '" fill="#f3ead7" />' +
         '<rect x="18" y="18" width="' + (MAP_W - 36) + '" height="' + (MAP_H - 36) + '" fill="none" stroke="#c8b99b" stroke-width="1.5" />' +
         '<rect x="25" y="25" width="' + (MAP_W - 50) + '" height="' + (MAP_H - 50) + '" fill="none" stroke="#d8ccb2" stroke-width="0.8" />' +
@@ -169,7 +172,7 @@
     if (!container) return;
     const map = wm();
     const set = (id, html) => { const el = container.querySelector(id); if (el) el.innerHTML = html; };
-    set('#wm-bg', backgroundMarkup(map.background));
+    set('#wm-bg', backgroundMarkup(map.background, map.backgroundImage));
     set('#wm-regions', (map.regions || []).map(regionMarkup).join(''));
     set('#wm-strokes', (map.strokes || []).map(strokeMarkup).join(''));
     set('#wm-routes', (map.routes || []).map((r) => routeMarkup(r, map.markers || [])).join(''));
@@ -327,8 +330,12 @@
           ' · ' + (map.markers || []).length + ' меток · ' + (map.regions || []).length + ' областей · ' +
           (map.routes || []).length + ' маршрутов · ' + (map.strokes || []).length + ' штрихов</div></div>' +
         '<div class="header-actions">' +
-          '<select id="wm-bg-select" class="select" title="Фон карты">' + BS.selectOptions(BACKGROUNDS.map((b) => ({ value: b.id, label: b.label })), map.background) + '</select>' +
+          '<select id="wm-bg-select" class="select" title="Фон карты">' + BS.selectOptions(
+            BACKGROUNDS.map((b) => ({ value: b.id, label: b.label })).concat(map.backgroundImage ? [{ value: 'custom', label: 'Своя подложка' }] : []),
+            map.background) + '</select>' +
           '<input id="wm-title" class="input" style="width:185px" value="' + BS.esc(map.title || '') + '" placeholder="Название карты" />' +
+          '<button class="btn btn-ghost" data-action="upload-bg" title="Загрузить свою карту как подложку (PNG, JPG)">🖼 Подложка…</button>' +
+          (map.backgroundImage ? '<button class="btn btn-ghost" data-action="remove-bg">Убрать подложку</button>' : '') +
           '<button class="btn btn-ghost" data-action="clear-map">Очистить</button>' +
           '<button class="btn btn-primary" data-action="export-png">↓ Экспорт PNG</button>' +
         '</div>' +
@@ -608,6 +615,47 @@
     }
   }
 
+  function downscale(src, maxSide) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * k));
+        canvas.height = Math.max(1, Math.round(img.height * k));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.88));
+      };
+      img.onerror = () => resolve(src);
+      img.src = src;
+    });
+  }
+
+  async function uploadBackground() {
+    if (!window.desktop || !window.desktop.openImageDialog) { BS.toast('Загрузка доступна в приложении'); return; }
+    const dataUrl = await window.desktop.openImageDialog();
+    if (!dataUrl) return;
+    const small = await downscale(dataUrl, 1600);
+    BS.Store.update((s) => {
+      s.worldMap.backgroundImage = small;
+      s.worldMap.background = 'custom';
+    });
+    render();
+    BS.toast('Подложка загружена: теперь метки можно ставить поверх вашей карты');
+  }
+
+  function removeBackground() {
+    BS.Store.update((s) => {
+      s.worldMap.backgroundImage = '';
+      if (s.worldMap.background === 'custom') s.worldMap.background = 'parchment';
+    });
+    render();
+    BS.toast('Подложка убрана');
+  }
+
   function buildStandaloneSvg() {
     const svg = container.querySelector('#worldmap-svg');
     if (!svg) return '';
@@ -707,6 +755,8 @@
           BS.toast('Карта очищена');
         });
       } else if (action === 'export-png') exportPng();
+      else if (action === 'upload-bg') uploadBackground();
+      else if (action === 'remove-bg') removeBackground();
     });
 
     container.addEventListener('pointerdown', onPointerDown);

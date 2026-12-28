@@ -1,6 +1,6 @@
 {
   "name": "inkwell-book-studio",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Чернильница — десктопная студия для написания книг: редактор с листами A4 и сносками, структура, персонажи и связи, лор, идеи, повествование, карта мира",
   "main": "main.js",
   "scripts": {
@@ -32,6 +32,8 @@
     "electron@35.7.5": true
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "docx": "^9.21.0",
+    "electron-updater": "^6.8.11",
+    "mammoth": "1.8"
   }
 }

@@ -223,6 +223,7 @@
           '<button class="tab-btn ' + (mode === 'board' ? 'active' : '') + '" data-mode="board">Акты и узлы</button>' +
           '<button class="tab-btn ' + (mode === 'curve' ? 'active' : '') + '" data-mode="curve">Линия напряжения</button>' +
           '<button class="tab-btn ' + (mode === 'map' ? 'active' : '') + '" data-mode="map">Карта связей</button>' +
+          '<button class="btn" data-action="templates" title="Добавить структуру: три акта, путешествие героя, Save the Cat">📐 Шаблоны</button>' +
           '<button class="btn" data-action="add-act">＋ Акт</button>' +
           '<button class="btn btn-primary" data-action="add-beat">＋ Узел</button>' +
         '</div>' +
@@ -251,6 +252,7 @@
     BS.on(container, '[data-action="add-beat"]', 'click', () => openBeatModal(null, BS.Store.state.acts[0] ? BS.Store.state.acts[0].id : null));
     BS.on(container, '[data-add-beat]', 'click', (e) => openBeatModal(null, e.currentTarget.getAttribute('data-add-beat')));
     BS.on(container, '[data-action="add-act"]', 'click', addAct);
+    BS.on(container, '[data-action="templates"]', 'click', () => BS.writing.openTemplates());
     BS.on(container, '[data-edit-act]', 'click', (e) => openActModal(e.currentTarget.getAttribute('data-edit-act')));
     BS.on(container, '[data-beat]', 'click', (e) => openBeatModal(e.currentTarget.getAttribute('data-beat')));
     BS.on(container, '[data-curve-beat]', 'click', (e) => openBeatModal(e.currentTarget.getAttribute('data-curve-beat')));

@@ -61,6 +61,10 @@
         '<div class="field"><label class="field-label">Тип записи</label><label class="row gap-sm" style="padding:7px 0;cursor:pointer">' +
           '<input type="checkbox" data-lf="isEvent" ' + (l.isEvent ? 'checked' : '') + ' /> <span>Это событие (показывать на карте причин)</span></label></div>' +
       '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label class="field-label">Год для хроники</label><input class="input" type="number" data-lf="year" value="' + (l.year == null ? '' : BS.esc(l.year)) + '" placeholder="Например: 742 или -120" /></div>' +
+        '<div class="field"></div>' +
+      '</div>' +
       '<div class="field"><label class="field-label">Краткое описание</label><input class="input" data-lf="summary" value="' + BS.esc(l.summary) + '" /></div>' +
       '<div class="field"><label class="field-label">Статья</label><textarea class="textarea lore-body" data-lf="body" style="min-height:190px">' + BS.esc(l.body) + '</textarea></div>' +
       '<div class="divider"></div>' +
@@ -313,7 +317,9 @@
       const field = el.getAttribute('data-lf');
       const evName = el.type === 'checkbox' ? 'change' : (el.tagName === 'SELECT' ? 'change' : 'input');
       el.addEventListener(evName, () => {
-        const val = field === 'tags' ? BS.parseTags(el.value) : (el.type === 'checkbox' ? el.checked : el.value);
+        const val = field === 'tags' ? BS.parseTags(el.value)
+          : field === 'year' ? (el.value === '' ? null : Number(el.value))
+          : (el.type === 'checkbox' ? el.checked : el.value);
         BS.Store.update((s) => {
           const item = BS.byId(s.lore, current.id);
           if (item) item[field] = val;

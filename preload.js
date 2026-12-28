@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld('desktop', {
     ipcRenderer.on('menu:action', (_event, action) => callback(action));
     return () => ipcRenderer.removeAllListeners('menu:action');
   },
+  exportDocx: (payload) => ipcRenderer.invoke('export:docx', payload),
+  exportPdf: (payload) => ipcRenderer.invoke('export:pdf', payload),
+  importFileDialog: () => ipcRenderer.invoke('import:file'),
+  openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
   appVersion: () => ipcRenderer.invoke('app:version'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   onUpdateStatus: (callback) => {

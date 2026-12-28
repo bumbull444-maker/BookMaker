@@ -195,7 +195,11 @@
 
     BS.Store.update((s) => {
       const found = BS.findChapter(s, chapterId);
-      if (found) { found.chapter.html = fullHtml; found.chapter.text = fullText; }
+      if (!found) return;
+      BS.writing.recordWords(s, BS.words(found.chapter.text), BS.words(fullText));
+      found.chapter.html = fullHtml;
+      found.chapter.text = fullText;
+      BS.writing.autoSnapshot(found.chapter);
     }, 'text');
 
     const next = paginateHtml(fullHtml);
@@ -394,6 +398,7 @@
         '<span><b>' + Math.max(1, Math.ceil(words / 180)) + '</b> мин чтения</span>' +
         '<span><b>' + (mode === 'pages' ? pages.length : paginateHtml(chapter.html).length) + '</b> стр.</span>' +
         '<span><b>' + (chapter.footnotes || []).length + '</b> сносок</span>' +
+        '<span>сегодня: <b>+' + BS.writing.todayWords() + '</b> слов</span>' +
         (goal ? '<span>Цель: <b>' + pct + '%</b> <span class="progress-bar"><i style="width:' + pct + '%"></i></span> ' + goal + '</span>' : '');
     }
   }
@@ -442,6 +447,10 @@
             '<span class="toolbar-sep"></span>' +
             '<button class="btn btn-sm ' + (pageMode ? 'btn-primary' : 'btn-ghost') + '" data-action="mode-pages" title="Показать листы как в Word">▤ Листы</button>' +
             '<button class="btn btn-sm ' + (!pageMode ? 'btn-primary' : 'btn-ghost') + '" data-action="mode-plain" title="Без разрыва на листы">≡ Текст</button>' +
+            '<button class="btn btn-sm btn-ghost" data-writing="find" title="Найти и заменить по книге (Ctrl+H)">⌕ Заменить</button>' +
+            '<button class="btn btn-sm btn-ghost" data-writing="check" title="Повторы слов и длинные предложения">✎ Проверка</button>' +
+            '<button class="btn btn-sm btn-ghost" data-writing="history" title="Версии главы: сравнение и восстановление">🕘 Версии</button>' +
+            '<button class="btn btn-sm btn-ghost" data-writing="stats" title="Статистика письма">📊 Статистика</button>' +
             '<button class="btn btn-sm btn-ghost" data-action="focus" title="Режим фокуса">' + (state.settings.focusMode ? 'Выйти из фокуса' : 'Фокус') + '</button>' +
             '<button class="btn btn-sm btn-ghost" data-action="delete-chapter" title="Удалить текущую главу">Удалить главу</button>' +
           '</div>' +
@@ -532,6 +541,8 @@
       BS.Store.update((s) => { s.settings.editorMode = 'plain'; }, 'quiet');
       render();
     });
+
+    BS.on(container, '[data-writing]', 'click', (e) => BS.writing.open(e.currentTarget.getAttribute('data-writing')));
 
     const footBtns = container.querySelectorAll('[data-edit-fn]');
     footBtns.forEach((btn) => btn.addEventListener('click', () => {

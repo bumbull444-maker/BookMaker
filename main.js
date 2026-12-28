@@ -176,6 +176,10 @@ function buildMenu() {
         { label: 'Экспорт рукописи (Markdown)…', accelerator: 'CmdOrCtrl+E', click: send('export:manuscript') },
         { label: 'Экспорт базы данных (.json)…', click: send('export:json') },
         { label: 'Экспорт карты мира (PNG)…', click: send('export:worldmap') },
+        { label: 'Экспорт в Word (.docx)…', click: send('export:docx') },
+        { label: 'Экспорт в PDF…', click: send('export:pdf') },
+        { type: 'separator' },
+        { label: 'Импорт текста (.docx, .txt, .md)…', click: send('import:file') },
         { type: 'separator' },
         { label: 'Выход', role: 'quit' }
       ]
@@ -191,7 +195,8 @@ function buildMenu() {
         { role: 'paste', label: 'Вставить' },
         { role: 'selectAll', label: 'Выделить всё' },
         { type: 'separator' },
-        { label: 'Глобальный поиск', accelerator: 'CmdOrCtrl+K', click: send('app:search') }
+        { label: 'Глобальный поиск', accelerator: 'CmdOrCtrl+K', click: send('app:search') },
+        { label: 'Найти и заменить', accelerator: 'CmdOrCtrl+H', click: send('app:find') }
       ]
     },
     {
@@ -204,6 +209,10 @@ function buildMenu() {
         { label: 'Идеи', accelerator: 'CmdOrCtrl+5', click: send('nav:ideas') },
         { label: 'Повествование', accelerator: 'CmdOrCtrl+6', click: send('nav:narrative') },
         { label: 'Карта мира', accelerator: 'CmdOrCtrl+7', click: send('nav:worldmap') },
+        { label: 'Хроника', accelerator: 'CmdOrCtrl+8', click: send('nav:timeline') },
+        { type: 'separator' },
+        { label: 'Статистика письма', click: send('app:stats') },
+        { label: 'Оформление…', click: send('app:appearance') },
         { type: 'separator' },
         { role: 'toggleDevTools', label: 'Инструменты разработчика' },
         { role: 'resetZoom', label: 'Сбросить масштаб' },
@@ -270,6 +279,83 @@ ipcMain.handle('dialog:exportText', async (_event, { content, defaultName, exten
   if (result.canceled || !result.filePath) return null;
   fs.writeFileSync(result.filePath, content, 'utf8');
   return result.filePath;
+});
+
+async function pickSavePath({ title, defaultName, extension }) {
+  if (isSmokeTest) return path.join(app.getPath('temp'), defaultName);
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title,
+    defaultPath: path.join(app.getPath('documents'), defaultName),
+    filters: [{ name: extension.toUpperCase(), extensions: [extension] }]
+  });
+  return result.canceled || !result.filePath ? null : result.filePath;
+}
+
+ipcMain.handle('export:docx', async (_event, { model, defaultName }) => {
+  const { buildDocx } = require('./exporters');
+  const target = await pickSavePath({ title: 'Экспорт в Word', defaultName, extension: 'docx' });
+  if (!target) return null;
+  const buffer = await buildDocx(model);
+  fs.writeFileSync(target, buffer);
+  return { path: target, size: buffer.length };
+});
+
+ipcMain.handle('export:pdf', async (_event, { model, defaultName }) => {
+  const { buildPrintHtml } = require('./exporters');
+  const target = await pickSavePath({ title: 'Экспорт в PDF', defaultName, extension: 'pdf' });
+  if (!target) return null;
+  const htmlPath = path.join(app.getPath('temp'), 'inkwell-print.html');
+  fs.writeFileSync(htmlPath, buildPrintHtml(model), 'utf8');
+  const win = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  try {
+    await win.loadFile(htmlPath);
+    const pdf = await win.webContents.printToPDF({
+      preferCSSPageSize: true,
+      printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: '<div style="width:100%;font-size:9px;text-align:center;color:#888;font-family:Georgia"><span class="pageNumber"></span></div>'
+    });
+    fs.writeFileSync(target, pdf);
+    return { path: target, size: pdf.length };
+  } finally {
+    win.destroy();
+  }
+});
+
+ipcMain.handle('import:file', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Импорт текста',
+    properties: ['openFile'],
+    filters: [{ name: 'Текст', extensions: ['docx', 'txt', 'md'] }]
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  const file = result.filePaths[0];
+  const name = path.basename(file);
+  const ext = path.extname(file).toLowerCase();
+  try {
+    if (ext === '.docx') {
+      const mammoth = require('mammoth');
+      const converted = await mammoth.convertToHtml({ buffer: fs.readFileSync(file) });
+      return { name, kind: 'html', content: converted.value };
+    }
+    return { name, kind: 'text', content: fs.readFileSync(file, 'utf8') };
+  } catch (err) {
+    return { name, error: `Не удалось открыть файл: ${err.message}` };
+  }
+});
+
+ipcMain.handle('dialog:openImage', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Подложка карты мира',
+    properties: ['openFile'],
+    filters: [{ name: 'Изображения', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  const file = result.filePaths[0];
+  const ext = path.extname(file).slice(1).toLowerCase();
+  const mime = ext === 'jpg' ? 'jpeg' : ext;
+  return 'data:image/' + mime + ';base64,' + fs.readFileSync(file).toString('base64');
 });
 
 ipcMain.handle('dialog:exportImage', async (_event, { base64, defaultName }) => {

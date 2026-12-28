@@ -186,6 +186,169 @@ window.BS = window.BS || {};
     return md;
   };
 
+  BS.STORY_TEMPLATES = [
+    {
+      id: 'three-act', title: 'Три акта', description: 'Классическая структура: завязка, конфликт, развязка.',
+      acts: [
+        { title: 'Акт I. Завязка', description: 'Мир и герой до перемен.' },
+        { title: 'Акт II. Конфликт', description: 'Испытания и нарастание напряжения.' },
+        { title: 'Акт III. Развязка', description: 'Кульминация и итог.' }
+      ],
+      beats: [
+        { act: 0, title: 'Вводная сцена', type: 'Завязка', tension: 2 },
+        { act: 0, title: 'Призыв к приключению', type: 'Подсказка', tension: 3 },
+        { act: 1, title: 'Первое испытание', type: 'Конфликт', tension: 5 },
+        { act: 1, title: 'Ложная победа', type: 'Поворот', tension: 6 },
+        { act: 2, title: 'Кульминация', type: 'Кульминация', tension: 9 },
+        { act: 2, title: 'Развязка', type: 'Развязка', tension: 4 }
+      ]
+    },
+    {
+      id: 'hero-journey', title: 'Путешествие героя', description: 'Двенадцать ступеней Кэмпбелла в три акта.',
+      acts: [
+        { title: 'I. Отправление', description: 'Мир героя, зов и первый порог.' },
+        { title: 'II. Испытания', description: 'Союзники, враги и главное испытание.' },
+        { title: 'III. Возвращение', description: 'Цена победы и возвращение домой.' }
+      ],
+      beats: [
+        { act: 0, title: 'Обычный мир', type: 'Завязка', tension: 1 },
+        { act: 0, title: 'Зов к приключению', type: 'Подсказка', tension: 3 },
+        { act: 0, title: 'Отказ от зова', type: 'Конфликт', tension: 3 },
+        { act: 0, title: 'Встреча с наставником', type: 'Подсказка', tension: 4 },
+        { act: 0, title: 'Переход порога', type: 'Поворот', tension: 5 },
+        { act: 1, title: 'Испытания и союзники', type: 'Конфликт', tension: 5 },
+        { act: 1, title: 'Подход к цели', type: 'Конфликт', tension: 7 },
+        { act: 1, title: 'Главное испытание', type: 'Кульминация', tension: 9 },
+        { act: 1, title: 'Награда', type: 'Поворот', tension: 6 },
+        { act: 2, title: 'Обратный путь', type: 'Конфликт', tension: 7 },
+        { act: 2, title: 'Воскрешение', type: 'Кульминация', tension: 9 },
+        { act: 2, title: 'Возвращение с даром', type: 'Развязка', tension: 3 }
+      ]
+    },
+    {
+      id: 'save-cat', title: 'Спасти кота', description: 'Пятнадцать битов Блейка Снайдера в три акта.',
+      acts: [
+        { title: 'Акт I. Мир', description: 'Герой, его мир и причина перемен.' },
+        { title: 'Акт II. Испытания', description: 'От первой половины до темного момента.' },
+        { title: 'Акт III. Итог', description: 'Финальная битва и новое равновесие.' }
+      ],
+      beats: [
+        { act: 0, title: 'Открывающий образ', type: 'Завязка', tension: 1 },
+        { act: 0, title: 'Тема высказана', type: 'Подсказка', tension: 2 },
+        { act: 0, title: 'Подготовка', type: 'Завязка', tension: 2 },
+        { act: 0, title: 'Толчок', type: 'Поворот', tension: 4 },
+        { act: 0, title: 'Дебаты', type: 'Конфликт', tension: 4 },
+        { act: 1, title: 'Переход во второй акт', type: 'Поворот', tension: 5 },
+        { act: 1, title: 'Параллельная линия', type: 'Подсказка', tension: 5 },
+        { act: 1, title: 'Весёлые времена', type: 'Конфликт', tension: 4 },
+        { act: 1, title: 'Середина', type: 'Поворот', tension: 7 },
+        { act: 1, title: 'Враги смыкаются', type: 'Конфликт', tension: 7 },
+        { act: 1, title: 'Всё потеряно', type: 'Поворот', tension: 8 },
+        { act: 1, title: 'Тёмная ночь души', type: 'Конфликт', tension: 8 },
+        { act: 2, title: 'Переход в третий акт', type: 'Поворот', tension: 7 },
+        { act: 2, title: 'Финальная битва', type: 'Кульминация', tension: 10 },
+        { act: 2, title: 'Финальный образ', type: 'Развязка', tension: 3 }
+      ]
+    }
+  ];
+
+  BS.STOPWORDS_RU = new Set((
+    'этот эта это эти этого этой этом этих того тот тех там тут тогда потом теперь снова ' +
+    'который которая которое которые которых может можно нибудь ещё еще очень вот даже лишь ' +
+    'только когда если чтобы потому поэтому между через после перед без над под про ' +
+    'свой своя свои себя себе было была были быть есть нет был будет при или уже ' +
+    'чем кто что как для над его её их мне мной нам вам вас нас него неё ним ним нём'
+  ).split(/\s+/));
+
+  BS.htmlToBlocks = function (html, footnotes) {
+    const root = document.createElement('div');
+    root.innerHTML = BS.sanitizeHtml(html || '');
+    const blocks = [];
+    const notes = [];
+    const BLOCK_TAGS = ['P', 'DIV', 'BLOCKQUOTE', 'H3', 'H4', 'UL', 'OL', 'HR'];
+
+    const inline = (node, fmt, runs) => {
+      Array.from(node.childNodes).forEach((child) => {
+        if (child.nodeType === 3) {
+          if (child.textContent) runs.push(Object.assign({ t: child.textContent }, fmt));
+          return;
+        }
+        if (child.nodeType !== 1) return;
+        const tag = child.tagName;
+        const cls = child.className || '';
+        if (tag === 'BR') { runs.push({ t: '\n' }); return; }
+        if (tag === 'SUP' && cls.includes('fn-ref')) {
+          const note = (footnotes || []).find((f) => f.id === child.getAttribute('data-fn'));
+          if (note) {
+            if (!notes.includes(note)) notes.push(note);
+            runs.push({ t: String(note.n), sup: true });
+          }
+          return;
+        }
+        const next = Object.assign({}, fmt);
+        if (tag === 'B' || tag === 'STRONG') next.b = true;
+        if (tag === 'I' || tag === 'EM') next.i = true;
+        if (tag === 'U') next.u = true;
+        if (tag === 'S' || tag === 'STRIKE') next.s = true;
+        if (tag === 'MARK' || cls.includes('hl')) next.mark = true;
+        if (cls.includes('fs-xs')) next.small = true;
+        if (cls.includes('fs-lg')) next.large = true;
+        if (tag === 'SUP') next.sup = true;
+        inline(child, next, runs);
+      });
+    };
+
+    const alignOf = (node) => ['center', 'right', 'left'].find((a) => node.classList && node.classList.contains('align-' + a)) || '';
+    const pushBlock = (kind, node, extra) => {
+      const runs = [];
+      inline(node, {}, runs);
+      blocks.push(Object.assign({ kind, align: alignOf(node), runs }, extra || {}));
+    };
+
+    const visit = (parent) => {
+      Array.from(parent.childNodes).forEach((node) => {
+        if (node.nodeType === 3) {
+          if (node.textContent.trim()) blocks.push({ kind: 'p', align: '', runs: [{ t: node.textContent }] });
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName;
+        if (tag === 'HR' || node.classList.contains('scene-break')) {
+          blocks.push({ kind: 'scene', align: 'center', runs: [{ t: '* * *' }] });
+          return;
+        }
+        if (tag === 'H3') { pushBlock('h3', node); return; }
+        if (tag === 'H4') { pushBlock('h4', node); return; }
+        if (tag === 'BLOCKQUOTE') { pushBlock('quote', node); return; }
+        if (tag === 'UL' || tag === 'OL') {
+          Array.from(node.children).forEach((li) => pushBlock('li', li, { ordered: tag === 'OL' }));
+          return;
+        }
+        const hasBlockChild = Array.from(node.children).some((c) => BLOCK_TAGS.includes(c.tagName) || c.classList.contains('scene-break'));
+        if (hasBlockChild) { visit(node); return; }
+        pushBlock('p', node);
+      });
+    };
+    visit(root);
+    return { blocks, notes: notes.map((n) => ({ n: n.n, text: n.text })) };
+  };
+
+  BS.bookModel = function (state) {
+    return {
+      title: state.meta.title || 'Без названия',
+      author: state.meta.author || '',
+      genre: state.meta.genre || '',
+      parts: (state.parts || []).map((part) => ({
+        title: part.title || '',
+        description: part.description || '',
+        chapters: (part.chapters || []).map((ch) => {
+          const converted = BS.htmlToBlocks(ch.html || BS.textToHtml(ch.text || ''), ch.footnotes || []);
+          return { title: ch.title || '', summary: ch.summary || '', blocks: converted.blocks, notes: converted.notes };
+        })
+      }))
+    };
+  };
+
   BS.emptyProject = function () {
     return {
       version: 3,
@@ -248,10 +411,10 @@ window.BS = window.BS || {};
       { id: BS.uid('rel'), from: eiron.id, to: mira.id, type: 'Долг перед городом', description: 'Эйрон и сторож поддерживают перемирие ради стабильности города.', strength: 4 }
     ];
 
-    const evFounding = { id: BS.uid('lore'), title: 'Основание Верескового порта', category: 'История', isEvent: true, date: '~742 г.', summary: 'Город заложен на косе, от маяка до ратуши — семьдесят два шага.', body: 'Первые поселенцы отсчитали семьдесят два шага от маяка и поставили ратушу. С того счёта начался городской календарь.', tags: ['основание'], linkedCharacters: [], linkedLore: [], x: 90, y: 220 };
-    const evPledge = { id: BS.uid('lore'), title: 'Клятва при маяке', category: 'История', isEvent: true, date: '~790 г.', summary: 'Эйрон и совет порта заключают договор с хранителями Слова.', body: 'В обмен на защиту от штормов город обязался раз в столетие отдавать одно имя. Условие записали в свитках Архива, но не огласили жителям.', tags: ['сделка'], linkedCharacters: [eiron.id], linkedLore: [], x: 350, y: 110 };
-    const evAsh = { id: BS.uid('lore'), title: 'Пепельный май', category: 'История', isEvent: true, date: '7 лет назад', summary: 'Ночь, когда колокольня отозвала голос, а залив покрылся золой.', body: 'Семь лет назад в мае над Вересковым портом прошёл пепельный дождь. К утру колокол замолчал, а в реестрах исчезли тридцать два имени. Официально это назвали штормом. Те, кто помнит ту ночь, называют её Сделкой.', tags: ['событие', 'залив'], linkedCharacters: [lira.id, eiron.id], linkedLore: [], x: 620, y: 220 };
-    const evReturn = { id: BS.uid('lore'), title: 'Возвращение Лиры', category: 'История', isEvent: true, date: 'Настоящее время', summary: 'Лира приезжает в порт и находит колокольню молчащей.', body: 'После семи лет отсутствия Лира возвращается за следом брата. Молчащий колокол становится первым доказательством, что Сделка не завершена.', tags: ['событие', 'главная'], linkedCharacters: [lira.id], linkedLore: [], x: 890, y: 220 };
+    const evFounding = { id: BS.uid('lore'), title: 'Основание Верескового порта', category: 'История', isEvent: true, date: '~742 г.', year: 742, summary: 'Город заложен на косе, от маяка до ратуши — семьдесят два шага.', body: 'Первые поселенцы отсчитали семьдесят два шага от маяка и поставили ратушу. С того счёта начался городской календарь.', tags: ['основание'], linkedCharacters: [], linkedLore: [], x: 90, y: 220 };
+    const evPledge = { id: BS.uid('lore'), title: 'Клятва при маяке', category: 'История', isEvent: true, date: '~790 г.', year: 790, summary: 'Эйрон и совет порта заключают договор с хранителями Слова.', body: 'В обмен на защиту от штормов город обязался раз в столетие отдавать одно имя. Условие записали в свитках Архива, но не огласили жителям.', tags: ['сделка'], linkedCharacters: [eiron.id], linkedLore: [], x: 350, y: 110 };
+    const evAsh = { id: BS.uid('lore'), title: 'Пепельный май', category: 'История', isEvent: true, date: '7 лет назад', year: 1033, summary: 'Ночь, когда колокольня отозвала голос, а залив покрылся золой.', body: 'Семь лет назад в мае над Вересковым портом прошёл пепельный дождь. К утру колокол замолчал, а в реестрах исчезли тридцать два имени. Официально это назвали штормом. Те, кто помнит ту ночь, называют её Сделкой.', tags: ['событие', 'залив'], linkedCharacters: [lira.id, eiron.id], linkedLore: [], x: 620, y: 220 };
+    const evReturn = { id: BS.uid('lore'), title: 'Возвращение Лиры', category: 'История', isEvent: true, date: 'Настоящее время', year: 1040, summary: 'Лира приезжает в порт и находит колокольню молчащей.', body: 'После семи лет отсутствия Лира возвращается за следом брата. Молчащий колокол становится первым доказательством, что Сделка не завершена.', tags: ['событие', 'главная'], linkedCharacters: [lira.id], linkedLore: [], x: 890, y: 220 };
 
     const loreWord = { id: BS.uid('lore'), title: 'Отозванное Слово', category: 'Магия', isEvent: false, date: '', summary: 'Правило, по которому имя можно обменять на память города.', body: 'Слово не исчезает — оно переходит к тому, кто принял условие. Отозванное имя перестаёт звучать в колоколе, но продолжает жить в свитках Архива. Плата за возврат всегда равна одному воспоминанию.', tags: ['магия', 'имена'], linkedCharacters: [mira.id], linkedLore: [], x: 620, y: 430 };
     const lorePort = { id: BS.uid('lore'), title: 'Вересковый порт', category: 'Места', isEvent: false, date: '', summary: 'Город на семьдесят два шага от маяка до ратуши.', body: 'Порт стоит на узкой косе. Главная достопримечательность — колокольня без языка, которую жители обходят стороной. Улицы именуются по числу шагов от набережной.', tags: ['город'], linkedCharacters: [lira.id], linkedLore: [], x: 90, y: 430 };
@@ -350,7 +513,8 @@ window.BS = window.BS || {};
           wordGoal: Number(c.wordGoal) || 0,
           text,
           html,
-          footnotes: Array.isArray(c.footnotes) ? c.footnotes : []
+          footnotes: Array.isArray(c.footnotes) ? c.footnotes : [],
+          history: Array.isArray(c.history) ? c.history : []
         };
       }) : []
     })) : base.parts;
@@ -363,7 +527,7 @@ window.BS = window.BS || {};
       : Array.from(new Set(BS.RELATION_TYPES.concat(s.relationships.map((r) => r.type).filter(Boolean))));
     s.lore = Array.isArray(raw.lore) ? raw.lore.map((l) => Object.assign({
       title: '', category: 'Другое', summary: '', body: '', tags: [], linkedCharacters: [], linkedLore: [],
-      isEvent: false, date: '', x: 0, y: 0
+      isEvent: false, date: '', year: null, x: 0, y: 0
     }, l)) : [];
     s.loreCategories = Array.isArray(raw.loreCategories) && raw.loreCategories.length
       ? raw.loreCategories.slice()
@@ -382,6 +546,9 @@ window.BS = window.BS || {};
       if (!Array.isArray(s.worldMap[k])) s.worldMap[k] = [];
     });
     if (!s.settings.editorMode) s.settings.editorMode = 'pages';
+    if (!s.settings.theme) s.settings.theme = 'dark';
+    if (!s.settings.paperFont) s.settings.paperFont = 'serif';
+    s.writingLog = raw.writingLog && typeof raw.writingLog === 'object' ? raw.writingLog : {};
     return s;
   };
 

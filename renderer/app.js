@@ -29,7 +29,8 @@
       lore: state.lore.length,
       ideas: state.ideas.length,
       narrative: state.beats.length,
-      worldmap: (state.worldMap && state.worldMap.markers || []).length
+      worldmap: (state.worldMap && state.worldMap.markers || []).length,
+      timeline: state.lore.filter((l) => l.isEvent || (l.year !== null && l.year !== undefined && l.year !== '')).length
     };
     nav.innerHTML = Object.keys(views).map((id) => {
       const v = views[id];
@@ -137,6 +138,24 @@
     if (path) BS.toast('Проект экспортирован');
   }
 
+  function safeFileName(title, ext) {
+    return (title || 'рукопись').replace(/[\\/:*?"<>|]/g, '_') + '.' + ext;
+  }
+
+  async function exportDocx() {
+    if (!window.desktop) { BS.toast('Экспорт доступен в приложении'); return; }
+    const model = BS.bookModel(BS.Store.state);
+    const result = await window.desktop.exportDocx({ model, defaultName: safeFileName(BS.Store.state.meta.title, 'docx') });
+    if (result) BS.toast('Книга сохранена в Word (' + Math.round(result.size / 1024) + ' КБ)');
+  }
+
+  async function exportPdf() {
+    if (!window.desktop) { BS.toast('Экспорт доступен в приложении'); return; }
+    const model = BS.bookModel(BS.Store.state);
+    const result = await window.desktop.exportPdf({ model, defaultName: safeFileName(BS.Store.state.meta.title, 'pdf') });
+    if (result) BS.toast('Книга сохранена в PDF (' + Math.round(result.size / 1024) + ' КБ)');
+  }
+
   async function handleAction(action) {
     if (action.startsWith('nav:')) { BS.navigate(action.slice(4)); return; }
     switch (action) {
@@ -173,6 +192,12 @@
         BS.navigate('worldmap');
         if (BS.views.worldmap && BS.views.worldmap.exportPng) BS.views.worldmap.exportPng();
         break;
+      case 'export:docx': await exportDocx(); break;
+      case 'export:pdf': await exportPdf(); break;
+      case 'import:file': await BS.writing.importFile(); break;
+      case 'app:find': BS.writing.openFind(); break;
+      case 'app:stats': BS.writing.openStats(); break;
+      case 'app:appearance': BS.writing.openAppearance(); break;
     }
   }
 
@@ -206,6 +231,7 @@
       BS.Store.update((s) => { s.meta.title = val; }, 'quiet');
     });
     document.getElementById('btn-search').addEventListener('click', openSearch);
+    document.getElementById('btn-appearance').addEventListener('click', () => BS.writing.openAppearance());
     document.getElementById('btn-save').addEventListener('click', () => handleAction('project:save'));
     document.getElementById('btn-export').addEventListener('click', exportManuscript);
 
@@ -217,7 +243,8 @@
       if (key === 'k') { e.preventDefault(); openSearch(); }
       else if (key === 's') { e.preventDefault(); handleAction('project:save'); }
       else if (key === 'e') { e.preventDefault(); exportManuscript(); }
-      else if (/^[1-7]$/.test(key)) {
+      else if (key === 'h') { e.preventDefault(); BS.writing.openFind(); }
+      else if (/^[1-8]$/.test(key)) {
         e.preventDefault();
         const ids = Object.keys(views);
         if (ids[Number(key) - 1]) BS.navigate(ids[Number(key) - 1]);
@@ -228,16 +255,18 @@
   window.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
   window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
 
-  BS.App = { openSearch, handleAction, exportManuscript, errors };
+  BS.App = { openSearch, handleAction, exportManuscript, exportDocx, exportPdf, errors };
 
   async function boot() {
     Object.values(views).forEach((v) => {
       v.mount(document.getElementById('view'));
     });
     await BS.Store.init();
+    BS.writing.applyAppearance();
     bindChrome();
     BS.Store.onChange((reason) => {
       updateChrome();
+      BS.writing.applyAppearance();
       if (reason === 'quiet' || reason === 'text') {
         if (views[activeViewId].refresh) views[activeViewId].refresh();
       } else {
@@ -446,6 +475,54 @@
     check('worldmap PNG source builds standalone SVG', standalone.includes('xmlns="http://www.w3.org/2000/svg"') &&
       standalone.includes('wm-marker-label') && standalone.includes('Тестовая башня'));
 
+    BS.navigate('worldmap');
+    BS.Store.update((d) => {
+      d.worldMap.backgroundImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+      d.worldMap.background = 'custom';
+    }, 'quiet');
+    BS.navigate('worldmap');
+    check('worldmap uses uploaded background image', !!document.querySelector('#wm-bg image') && s().worldMap.background === 'custom');
+
+    BS.navigate('timeline');
+    const timelineExpected = s().lore.filter((l) => l.isEvent || (l.year !== null && l.year !== undefined && l.year !== '')).length;
+    check('timeline lists events', document.querySelectorAll('[data-tl]').length === timelineExpected && timelineExpected >= 4);
+
+    const testChapter = BS.findChapter(s(), s().settings.activeChapterId).chapter;
+    BS.writing.snapshot(testChapter.id, 'Тестовая версия');
+    check('chapter version is saved', (BS.findChapter(s(), testChapter.id).chapter.history || []).some((v) => v.label === 'Тестовая версия'));
+    check('writing log counts words written today', BS.writing.todayWords() > 0 && BS.writing.computeStats().days.length === 30);
+
+    BS.Store.update((d) => {
+      const f = BS.findChapter(d, testChapter.id);
+      f.chapter.html += '<p>ЗЕБРА тестовая строка</p>';
+      f.chapter.text = BS.htmlToText(f.chapter.html);
+    }, 'structure');
+    check('find counts matches in book', BS.writing.findCount('ЗЕБРА', true, 'book') === 1);
+    const replaced = BS.writing.replaceAll('ЗЕБРА', 'ОКАПИ', true, 'book');
+    check('replace all changes text and keeps a version', replaced === 1 && BS.writing.findCount('ЗЕБРА', true, 'book') === 0 &&
+      BS.writing.findCount('ОКАПИ', true, 'book') === 1);
+
+    const parsedText = BS.writing.parseText('# Первая\nТекст один.\n\nЕщё абзац.\n## Вторая\nТекст два.', 'книга');
+    check('text import splits chapters by headings', parsedText.length === 2 && parsedText[0].title === 'Первая' &&
+      parsedText[1].title === 'Вторая' && parsedText[0].text.includes('Ещё абзац'));
+    const parsedHtml = BS.writing.parseHtml('<h1>Глава А</h1><p>Раз</p><h2>Глава Б</h2><p>Два</p>');
+    check('docx-style html import splits by headings', parsedHtml.length === 2 && parsedHtml[1].text.includes('Два'));
+
+    const model = BS.bookModel(s());
+    check('book model keeps formatting and footnotes', model.parts.length >= 1 && model.parts[0].chapters[0].blocks.length > 0 &&
+      model.parts.some((p) => p.chapters.some((c) => c.notes.length > 0)) && JSON.stringify(model).includes('"small":true'));
+
+    BS.Store.update((d) => { d.settings.theme = 'light'; d.settings.paperFont = 'sans'; }, 'quiet');
+    BS.writing.applyAppearance();
+    check('light theme and sans font apply', document.documentElement.classList.contains('theme-light') &&
+      document.documentElement.classList.contains('font-sans'));
+    BS.Store.update((d) => { d.settings.theme = 'dark'; d.settings.paperFont = 'serif'; }, 'quiet');
+    BS.writing.applyAppearance();
+
+    const actsBeforeTpl = s().acts.length, beatsBeforeTpl = s().beats.length;
+    BS.writing.applyTemplate(BS.STORY_TEMPLATES[1]);
+    check('story template adds acts and beats', s().acts.length === actsBeforeTpl + 3 && s().beats.length === beatsBeforeTpl + 12);
+
     BS.App.openSearch();
     document.querySelector('#global-search').value = 'Архив';
     document.querySelector('#global-search').dispatchEvent(new Event('input', { bubbles: true }));
@@ -469,6 +546,10 @@
     const manuscript = BS.buildManuscript(s());
     check('manuscript export preserves formatting and footnotes', manuscript.includes('# ' + s().meta.title) &&
       manuscript.includes('<small>') && manuscript.includes('[^'));
+    const docxResult = window.desktop ? await window.desktop.exportDocx({ model: BS.bookModel(s()), defaultName: 'smoke.docx' }) : null;
+    check('word export writes a file', !!docxResult && docxResult.size > 5000, docxResult ? 'size=' + docxResult.size : '');
+    const pdfResult = window.desktop ? await window.desktop.exportPdf({ model: BS.bookModel(s()), defaultName: 'smoke.pdf' }) : null;
+    check('pdf export writes a file', !!pdfResult && pdfResult.size > 5000, pdfResult ? 'size=' + pdfResult.size : '');
     check('no runtime errors', errors.length === 0);
 
     return { ok: checks.every((c) => c.pass), checks, errors };
