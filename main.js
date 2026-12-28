@@ -222,6 +222,20 @@ function buildMenu() {
       ]
     },
     {
+      label: '✨ ИИ',
+      submenu: [
+        { label: '✨ ИИ-помощник…', accelerator: 'CmdOrCtrl+J', click: send('app:ai') },
+        { label: 'Настройки подключения…', click: send('app:aiSettings') },
+        { type: 'separator' },
+        { label: 'О помощнике', click: () => dialog.showMessageBox(mainWindow, {
+          type: 'info',
+          title: 'ИИ-помощник «Чернильницы»',
+          message: 'Помощник работает с локальной моделью Ollama или с любым OpenAI-совместимым сервисом (OpenAI, OpenRouter, DeepSeek, свой сервер).',
+          detail: 'При локальном режиме (Ollama) текст не покидает компьютер. При облачном — выбранный контекст главы и карточки книги отправляются на выбранный сервис. API-ключ хранится зашифрованно в настройках приложения, отдельно от файла книги и не попадает в экспорт или GitHub.'
+        }) }
+      ]
+    },
+    {
       label: 'Справка',
       submenu: [
         { label: 'Проверить обновления…', click: () => checkForUpdates(true) },
@@ -373,6 +387,7 @@ ipcMain.handle('app:defaultPath', () => defaultProjectPath());
 ipcMain.handle('app:openExternal', (_event, url) => shell.openExternal(url));
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('update:check', () => checkForUpdates(true));
+require('./ai').registerIpc(ipcMain, app.getPath('userData'), isSmokeTest);
 
 app.whenReady().then(() => {
   buildMenu();

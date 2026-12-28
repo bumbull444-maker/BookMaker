@@ -16,6 +16,11 @@ contextBridge.exposeInMainWorld('desktop', {
   exportPdf: (payload) => ipcRenderer.invoke('export:pdf', payload),
   importFileDialog: () => ipcRenderer.invoke('import:file'),
   openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
+  aiConfig: () => ipcRenderer.invoke('ai:config:get'),
+  aiSaveConfig: (config) => ipcRenderer.invoke('ai:config:save', config),
+  aiTest: (config) => ipcRenderer.invoke('ai:test', config),
+  aiGenerate: (payload) => ipcRenderer.invoke('ai:generate', payload),
+  aiCancel: (requestId) => ipcRenderer.invoke('ai:cancel', requestId),
   appVersion: () => ipcRenderer.invoke('app:version'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   onUpdateStatus: (callback) => {

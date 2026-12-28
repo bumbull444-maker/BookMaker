@@ -198,6 +198,8 @@
       case 'app:find': BS.writing.openFind(); break;
       case 'app:stats': BS.writing.openStats(); break;
       case 'app:appearance': BS.writing.openAppearance(); break;
+      case 'app:ai': BS.AI.openAssistant(); break;
+      case 'app:aiSettings': BS.AI.openSettings(); break;
     }
   }
 
@@ -231,6 +233,7 @@
       BS.Store.update((s) => { s.meta.title = val; }, 'quiet');
     });
     document.getElementById('btn-search').addEventListener('click', openSearch);
+    document.getElementById('btn-ai').addEventListener('click', () => BS.AI.openAssistant());
     document.getElementById('btn-appearance').addEventListener('click', () => BS.writing.openAppearance());
     document.getElementById('btn-save').addEventListener('click', () => handleAction('project:save'));
     document.getElementById('btn-export').addEventListener('click', exportManuscript);
@@ -244,6 +247,7 @@
       else if (key === 's') { e.preventDefault(); handleAction('project:save'); }
       else if (key === 'e') { e.preventDefault(); exportManuscript(); }
       else if (key === 'h') { e.preventDefault(); BS.writing.openFind(); }
+      else if (key === 'j') { e.preventDefault(); BS.AI.openAssistant(); }
       else if (/^[1-8]$/.test(key)) {
         e.preventDefault();
         const ids = Object.keys(views);
@@ -294,7 +298,7 @@
     const wait = () => new Promise((r) => setTimeout(r, 0));
 
     BS.Store.replace(BS.demoProject(), null);
-    for (const id of ['editor', 'structure', 'characters', 'lore', 'ideas', 'narrative', 'worldmap']) {
+    for (const id of ['editor', 'structure', 'characters', 'lore', 'ideas', 'narrative', 'worldmap', 'timeline']) {
       BS.navigate(id);
       check('view ' + id + ' renders', document.querySelector('#view').children.length > 0);
     }
@@ -550,6 +554,37 @@
     check('word export writes a file', !!docxResult && docxResult.size > 5000, docxResult ? 'size=' + docxResult.size : '');
     const pdfResult = window.desktop ? await window.desktop.exportPdf({ model: BS.bookModel(s()), defaultName: 'smoke.pdf' }) : null;
     check('pdf export writes a file', !!pdfResult && pdfResult.size > 5000, pdfResult ? 'size=' + pdfResult.size : '');
+    const aiCfg = window.desktop ? await window.desktop.aiConfig() : null;
+    check('ai config loads with local provider', !!aiCfg && aiCfg.provider === 'ollama' && !!aiCfg.model);
+    const savedCfg = window.desktop ? await window.desktop.aiSaveConfig({ provider: 'openai', endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', apiKey: 'smoke-secret', temperature: 0.5 }) : null;
+    check('ai config encrypts and normalizes endpoint', !!savedCfg && savedCfg.apiKey === 'smoke-secret' &&
+      savedCfg.endpoint === 'https://api.openai.com/v1', savedCfg ? JSON.stringify(savedCfg) : 'null');
+    if (window.desktop) await window.desktop.aiSaveConfig({ provider: 'ollama', endpoint: 'http://localhost:11434', model: 'qwen2.5:7b', apiKey: '' });
+
+    const aiMessages = BS.AI.buildMessages('continue', '', { length: 'medium' }, aiCfg);
+    check('ai prompt includes book context', aiMessages.prompt.includes(s().meta.title) &&
+      aiMessages.prompt.includes('Текст главы') && aiMessages.system.includes('соавтор'));
+
+    BS.App.handleAction('app:aiSettings');
+    await new Promise((r) => setTimeout(r, 60));
+    check('ai settings modal opens', !!document.querySelector('#ai-test-btn') && !!document.querySelector('#ai-save-btn'));
+    document.querySelector('.modal-backdrop [data-close]').click();
+
+    BS.App.handleAction('app:ai');
+    await new Promise((r) => setTimeout(r, 60));
+    check('ai assistant modal opens with actions', document.querySelectorAll('[data-ai-action]').length === BS.AI.ACTIONS.length &&
+      !!document.querySelector('#ai-run'));
+    const aiTarget = BS.findChapter(s(), s().settings.activeChapterId).chapter;
+    const wordsBeforeAi = BS.words(aiTarget.text);
+    document.querySelector('#ai-run').click();
+    await new Promise((r) => setTimeout(r, 120));
+    const aiResult = document.querySelector('#ai-result');
+    check('ai generates text through main process', !!aiResult && aiResult.value.includes('ответный огонёк'));
+    document.querySelector('#ai-insert').click();
+    const aiAfter = BS.findChapter(s(), aiTarget.id).chapter;
+    check('ai result inserts into chapter and saves version', aiAfter.text.includes('ответный огонёк') &&
+      BS.words(aiAfter.text) > wordsBeforeAi && (aiAfter.history || []).some((v) => v.label === 'До ИИ-помощника'));
+
     check('no runtime errors', errors.length === 0);
 
     return { ok: checks.every((c) => c.pass), checks, errors };

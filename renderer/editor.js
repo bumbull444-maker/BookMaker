@@ -451,6 +451,7 @@
             '<button class="btn btn-sm btn-ghost" data-writing="check" title="Повторы слов и длинные предложения">✎ Проверка</button>' +
             '<button class="btn btn-sm btn-ghost" data-writing="history" title="Версии главы: сравнение и восстановление">🕘 Версии</button>' +
             '<button class="btn btn-sm btn-ghost" data-writing="stats" title="Статистика письма">📊 Статистика</button>' +
+            '<button class="btn btn-sm btn-ghost" data-ai-open title="ИИ-помощник: продолжить, улучшить, придумать (Ctrl+J)">✨ ИИ</button>' +
             '<button class="btn btn-sm btn-ghost" data-action="focus" title="Режим фокуса">' + (state.settings.focusMode ? 'Выйти из фокуса' : 'Фокус') + '</button>' +
             '<button class="btn btn-sm btn-ghost" data-action="delete-chapter" title="Удалить текущую главу">Удалить главу</button>' +
           '</div>' +
@@ -543,6 +544,7 @@
     });
 
     BS.on(container, '[data-writing]', 'click', (e) => BS.writing.open(e.currentTarget.getAttribute('data-writing')));
+    BS.on(container, '[data-ai-open]', 'click', () => BS.AI.openAssistant());
 
     const footBtns = container.querySelectorAll('[data-edit-fn]');
     footBtns.forEach((btn) => btn.addEventListener('click', () => {
