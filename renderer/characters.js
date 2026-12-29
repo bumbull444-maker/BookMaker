@@ -91,62 +91,119 @@
 
   function renderDetail(state) {
     const c = selectChar(state);
-    if (!c) return '<div class="empty-state"><div class="big">👤</div><div>Создайте первого персонажа</div>' +
-      '<button class="btn btn-primary" data-action="add-char">＋ Персонаж</button></div>';
+    if (!c) return '<div class="empty-state"><div class="big">\U0001f464</div><div>\u0421\u043e\u0437\u0434\u0430\u0439\u0442\u0435 \u043f\u0435\u0440\u0432\u043e\u0433\u043e \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430</div>' +
+      '<button class="btn btn-primary" data-action="add-char">\uff0b \u041f\u0435\u0440\u0441\u043e\u043d\u0430\u0436</button></div>';
 
     const rels = charRelationships(state, c.id);
     const linkedLore = (state.lore || []).filter((l) => (l.linkedCharacters || []).includes(c.id));
-    const mentions = BS.allChapters(state).filter((x) => (x.chapter.pov || '').toLowerCase().includes(c.name.split(' ')[0].toLowerCase()));
+    const mentions = BS.allChapters(state).filter((x) => (x.chapter.pov || '').toLowerCase().includes((c.name || '').split(' ')[0].toLowerCase()));
+
+    const photoHtml = c.photo
+      ? '<img class="char-photo" src="' + BS.esc(c.photo) + '" alt="" />'
+      : '<div class="char-photo char-photo-empty">' + BS.esc(BS.initials(c.name)) + '</div>';
 
     return '<div class="char-detail">' +
       '<div class="char-detail-grid">' +
         '<div>' +
-          '<div class="char-header">' + BS.avatarHtml(c) +
-            '<div><h2>' + BS.esc(c.name || 'Без имени') + '</h2>' +
-            '<div class="sub">' + BS.esc(c.role || 'Роль не указана') + ' · ' + BS.esc(c.age || 'возраст не указан') + '</div></div>' +
-            '<button class="btn btn-sm btn-danger" style="margin-left:auto" data-action="delete-char">Удалить</button>' +
+          '<div class="char-header">' +
+            '<div class="char-photo-wrap">' + photoHtml +
+              '<div class="char-photo-actions">' +
+                '<button class="btn btn-sm" data-action="pick-photo">\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0444\u043e\u0442\u043e</button>' +
+                (c.photo ? '<button class="btn btn-sm btn-danger" data-action="clear-photo">\u0423\u0431\u0440\u0430\u0442\u044c</button>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div style="flex:1;min-width:0">' +
+              '<h2>' + BS.esc(c.name || '\u0411\u0435\u0437 \u0438\u043c\u0435\u043d\u0438') + '</h2>' +
+              '<div class="sub">' + BS.esc(c.role || '\u0420\u043e\u043b\u044c \u043d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d\u0430') + (c.age ? ' \xb7 ' + BS.esc(c.age) : '') + '</div>' +
+              (c.fullName ? '<div class="sub" style="margin-top:4px">' + BS.esc(c.fullName) + '</div>' : '') +
+              '<div class="row gap-sm mt-sm wrap">' +
+                '<span class="chip chip-accent">' + rels.length + ' \u0441\u0432\u044f\u0437\u0435\u0439</span>' +
+                '<span class="chip">' + linkedLore.length + ' \u0441\u0442\u0430\u0442\u0435\u0439 \u043b\u043e\u0440\u0430</span>' +
+                '<span class="chip chip-blue">POV: ' + mentions.length + '</span>' +
+              '</div>' +
+            '</div>' +
           '</div>' +
-          '<div class="field-row">' +
-            '<div class="field"><label class="field-label">Имя</label><input class="input" data-cf="name" value="' + BS.esc(c.name) + '" /></div>' +
-            '<div class="field"><label class="field-label">Роль в истории</label><input class="input" data-cf="role" value="' + BS.esc(c.role) + '" /></div>' +
+
+          '<div class="divider"></div>' +
+          '<h3 style="margin:0 0 10px;font-size:13.5px">\u041e\u0441\u043d\u043e\u0432\u043d\u043e\u0435 \u0434\u043e\u0441\u044c\u0435</h3>' +
+          '<div class="char-form">' +
+            '<div class="field"><label class="field-label">\u0418\u043c\u044f</label><input class="input" data-cf="name" value="' + BS.esc(c.name) + '" placeholder="\u0418\u043c\u044f \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430" /></div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0420\u043e\u043b\u044c</label><input class="input" data-cf="role" value="' + BS.esc(c.role) + '" placeholder="\u041f\u0440\u043e\u0442\u0430\u0433\u043e\u043d\u0438\u0441\u0442, \u043d\u0430\u0441\u0442\u0430\u0432\u043d\u0438\u043a..." /></div>' +
+              '<div class="field"><label class="field-label">\u0412\u043e\u0437\u0440\u0430\u0441\u0442</label><input class="input" data-cf="age" value="' + BS.esc(c.age) + '" placeholder="27 \u043b\u0435\u0442" /></div>' +
+            '</div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u041f\u043e\u043b\u043d\u043e\u0435 \u0438\u043c\u044f / \u0442\u0438\u0442\u0443\u043b</label><input class="input" data-cf="fullName" value="' + BS.esc(c.fullName || '') + '" placeholder="\u041f\u043e\u043b\u043d\u043e\u0435 \u0438\u043c\u044f" /></div>' +
+              '<div class="field"><label class="field-label">\u041f\u0440\u043e\u0437\u0432\u0438\u0449\u0435 / \u043a\u043b\u0438\u0447\u043a\u0430</label><input class="input" data-cf="alias" value="' + BS.esc(c.alias || '') + '" placeholder="\u041a\u043b\u0438\u0447\u043a\u0430" /></div>' +
+            '</div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u041f\u0440\u043e\u0438\u0441\u0445\u043e\u0436\u0434\u0435\u043d\u0438\u0435</label><input class="input" data-cf="origin" value="' + BS.esc(c.origin || '') + '" placeholder="\u0413\u043e\u0440\u043e\u0434, \u0441\u0442\u0440\u0430\u043d\u0430, \u043d\u0430\u0440\u043e\u0434" /></div>' +
+              '<div class="field"><label class="field-label">\u0417\u0430\u043d\u044f\u0442\u0438\u0435 / \u043f\u0440\u043e\u0444\u0435\u0441\u0441\u0438\u044f</label><input class="input" data-cf="occupation" value="' + BS.esc(c.occupation || '') + '" placeholder="\u0420\u043e\u0434 \u0437\u0430\u043d\u044f\u0442\u0438\u0439" /></div>' +
+            '</div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0421\u0442\u0430\u0442\u0443\u0441</label><input class="input" data-cf="status" value="' + BS.esc(c.status || '') + '" placeholder="\u0416\u0438\u0432, \u043f\u0440\u043e\u043f\u0430\u043b, \u0432 \u043f\u043e\u0438\u0441\u043a\u0435..." /></div>' +
+              '<div class="field"><label class="field-label">\u0426\u0432\u0435\u0442 \u0432 \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0435</label><input class="input" type="color" data-cf="color" value="' + BS.esc(c.color || '#d8a25e') + '" style="height:34px;padding:2px 4px" /></div>' +
+            '</div>' +
+
+            '<div class="divider"></div>' +
+            '<h3 style="margin:0 0 6px;font-size:13.5px">\u0412\u043d\u0435\u0448\u043d\u043e\u0441\u0442\u044c \u0438 \u0433\u043e\u043b\u043e\u0441</h3>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0420\u043e\u0441\u0442 / \u0442\u0435\u043b\u043e\u0441\u043b\u043e\u0436\u0435\u043d\u0438\u0435</label><input class="input" data-cf="height" value="' + BS.esc(c.height || '') + '" placeholder="\u041d\u0430\u043f\u0440.: 178 \u0441\u043c, \u0445\u0443\u0434\u043e\u0449\u0430\u0432\u044b\u0439" /></div>' +
+              '<div class="field"><label class="field-label">\u0413\u043b\u0430\u0437\u0430</label><input class="input" data-cf="eyes" value="' + BS.esc(c.eyes || '') + '" /></div>' +
+            '</div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0412\u043e\u043b\u043e\u0441\u044b</label><input class="input" data-cf="hair" value="' + BS.esc(c.hair || '') + '" /></div>' +
+              '<div class="field"><label class="field-label">\u0413\u043e\u043b\u043e\u0441 / \u043c\u0430\u043d\u0435\u0440\u0430 \u0440\u0435\u0447\u0438</label><input class="input" data-cf="voice" value="' + BS.esc(c.voice || '') + '" placeholder="\u0422\u0435\u043c\u0431\u0440, \u0442\u0435\u043c\u043f, \u0430\u043a\u0446\u0435\u043d\u0442" /></div>' +
+            '</div>' +
+            '<div class="field"><label class="field-label">\u0412\u043d\u0435\u0448\u043d\u043e\u0441\u0442\u044c (\u043f\u043e\u0434\u0440\u043e\u0431\u043d\u043e)</label><textarea class="textarea" data-cf="appearance" placeholder="\u041e\u043f\u0438\u0448\u0438\u0442\u0435 \u0432\u043d\u0435\u0448\u043d\u043e\u0441\u0442\u044c...">' + BS.esc(c.appearance) + '</textarea></div>' +
+
+            '<div class="divider"></div>' +
+            '<h3 style="margin:0 0 6px;font-size:13.5px">\u0425\u0430\u0440\u0430\u043a\u0442\u0435\u0440 \u0438 \u043f\u0441\u0438\u0445\u043e\u043b\u043e\u0433\u0438\u044f</h3>' +
+            '<div class="field"><label class="field-label">\u0425\u0430\u0440\u0430\u043a\u0442\u0435\u0440</label><textarea class="textarea" data-cf="personality" placeholder="\u0427\u0435\u0440\u0442\u044b \u0445\u0430\u0440\u0430\u043a\u0442\u0435\u0440\u0430, \u043f\u0440\u0438\u0432\u044b\u0447\u043a\u0438...">' + BS.esc(c.personality) + '</textarea></div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0421\u0438\u043b\u044c\u043d\u044b\u0435 \u0441\u0442\u043e\u0440\u043e\u043d\u044b</label><textarea class="textarea" data-cf="strengths">' + BS.esc(c.strengths || '') + '</textarea></div>' +
+              '<div class="field"><label class="field-label">\u0421\u043b\u0430\u0431\u043e\u0441\u0442\u0438</label><textarea class="textarea" data-cf="weaknesses">' + BS.esc(c.weaknesses || '') + '</textarea></div>' +
+            '</div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0421\u0442\u0440\u0430\u0445\u0438 / \u0442\u0440\u0438\u0433\u0433\u0435\u0440\u044b</label><textarea class="textarea" data-cf="fears">' + BS.esc(c.fears || '') + '</textarea></div>' +
+              '<div class="field"><label class="field-label">\u041f\u0440\u0438\u0432\u044b\u0447\u043a\u0438 / \u0436\u0435\u0441\u0442\u044b</label><textarea class="textarea" data-cf="habits">' + BS.esc(c.habits || '') + '</textarea></div>' +
+            '</div>' +
+
+            '<div class="divider"></div>' +
+            '<h3 style="margin:0 0 6px;font-size:13.5px">\u0418\u0441\u0442\u043e\u0440\u0438\u044f \u0438 \u0434\u0443\u0433\u0430</h3>' +
+            '<div class="field"><label class="field-label">\u0411\u0438\u043e\u0433\u0440\u0430\u0444\u0438\u044f / \u043f\u0440\u0435\u0434\u044b\u0441\u0442\u043e\u0440\u0438\u044f</label><textarea class="textarea" data-cf="bio" style="min-height:110px">' + BS.esc(c.bio || '') + '</textarea></div>' +
+            '<div class="field"><label class="field-label">\u041c\u043e\u0442\u0438\u0432\u0430\u0446\u0438\u044f</label><textarea class="textarea" data-cf="motivation" placeholder="\u0427\u0435\u0433\u043e \u0445\u043e\u0447\u0435\u0442, \u0447\u0435\u0433\u043e \u0431\u043e\u0438\u0442\u0441\u044f...">' + BS.esc(c.motivation) + '</textarea></div>' +
+            '<div class="field"><label class="field-label">\u0414\u0443\u0433\u0430 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430</label><textarea class="textarea" data-cf="arc" placeholder="\u041a\u0430\u043a \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u0441\u044f...">' + BS.esc(c.arc) + '</textarea></div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label class="field-label">\u0421\u0435\u043a\u0440\u0435\u0442\u044b</label><textarea class="textarea" data-cf="secrets">' + BS.esc(c.secrets || '') + '</textarea></div>' +
+              '<div class="field"><label class="field-label">\u0412\u0430\u0436\u043d\u044b\u0435 \u043f\u0440\u0435\u0434\u043c\u0435\u0442\u044b</label><textarea class="textarea" data-cf="items">' + BS.esc(c.items || '') + '</textarea></div>' +
+            '</div>' +
+            '<div class="field"><label class="field-label">\u0417\u0430\u043c\u0435\u0442\u043a\u0438</label><textarea class="textarea" data-cf="notes" placeholder="\u041f\u0440\u043e\u0447\u0438\u0435 \u0437\u0430\u043c\u0435\u0442\u043a\u0438...">' + BS.esc(c.notes) + '</textarea></div>' +
           '</div>' +
-          '<div class="field-row">' +
-            '<div class="field"><label class="field-label">Возраст</label><input class="input" data-cf="age" value="' + BS.esc(c.age) + '" /></div>' +
-            '<div class="field"><label class="field-label">Цвет карточки</label><input type="color" class="input" style="height:36px;padding:3px" data-cf="color" value="' + BS.esc(c.color || '#d8a25e') + '" /></div>' +
-          '</div>' +
-          '<div class="field"><label class="field-label">Внешность</label><textarea class="textarea" data-cf="appearance">' + BS.esc(c.appearance) + '</textarea></div>' +
-          '<div class="field"><label class="field-label">Характер</label><textarea class="textarea" data-cf="personality">' + BS.esc(c.personality) + '</textarea></div>' +
-          '<div class="field"><label class="field-label">Мотивация и цель</label><textarea class="textarea" data-cf="motivation">' + BS.esc(c.motivation) + '</textarea></div>' +
-          '<div class="field"><label class="field-label">Арка персонажа</label><textarea class="textarea" data-cf="arc">' + BS.esc(c.arc) + '</textarea></div>' +
-          '<div class="field"><label class="field-label">Заметки</label><textarea class="textarea" data-cf="notes">' + BS.esc(c.notes) + '</textarea></div>' +
-          '<div class="field"><label class="field-label">Теги (через запятую)</label><input class="input" data-cf="tags" value="' + BS.esc((c.tags || []).join(', ')) + '" /></div>' +
         '</div>' +
+
         '<div>' +
-          '<div class="row-between" style="margin-bottom:10px"><h3 style="margin:0;font-size:14px">Связи (' + rels.length + ')</h3>' +
-            '<div class="row gap-sm"><button class="btn btn-sm btn-ghost" data-action="manage-types" title="Настроить список типов связей">⚙ Типы</button>' +
-            '<button class="btn btn-sm btn-primary" data-action="add-rel">＋ Связь</button></div></div>' +
+          '<div class="row-between" style="margin-bottom:10px"><h3 style="margin:0;font-size:13.5px">\u0421\u0432\u044f\u0437\u0438 (' + rels.length + ')</h3>' +
+            '<button class="btn btn-sm btn-primary" data-action="add-rel">\uff0b</button></div>' +
           (rels.length ? rels.map((r) => {
-            const other = BS.byId(state.characters, r.from === c.id ? r.to : r.from);
+            const other = BS.byId(state.characters, r.a === c.id ? r.b : r.a);
             return '<div class="rel-item" data-rel="' + BS.esc(r.id) + '">' +
-              '<div style="flex:1;min-width:0"><div class="row gap-sm"><b>' + BS.esc(other ? other.name : '—') + '</b>' +
-                '<span class="rel-badge">' + BS.esc(r.type) + '</span></div>' +
-                '<div class="card-text" style="margin-top:3px">' + BS.esc(r.description || 'Без описания') + '</div></div>' +
-              '<button class="btn btn-icon btn-ghost" data-edit-rel="' + BS.esc(r.id) + '" title="Изменить связь">✎</button>' +
-              '<button class="btn btn-icon btn-ghost" data-del-rel="' + BS.esc(r.id) + '" title="Удалить связь">✕</button>' +
+              '<div style="width:10px;height:10px;border-radius:50%;background:' + BS.esc(other ? other.color : '#888') + ';flex-shrink:0;margin-top:5px"></div>' +
+              '<div style="flex:1;min-width:0">' +
+                '<div style="font-size:12.5px;font-weight:600">' + BS.esc(other ? other.name : '\u0423\u0434\u0430\u043b\u0451\u043d') + '</div>' +
+                '<div><span class="rel-badge">' + BS.esc(r.type) + '</span></div>' +
+                (r.description ? '<div class="card-text" style="margin-top:3px">' + BS.esc(r.description) + '</div>' : '') +
+              '</div>' +
+              '<button class="btn btn-icon btn-ghost" data-del-rel="' + BS.esc(r.id) + '" title="\u0423\u0434\u0430\u043b\u0438\u0442\u044c" style="font-size:11px">\u2715</button>' +
             '</div>';
-          }).join('') : '<div class="hint">Связей пока нет. Добавьте союзников, врагов или родственников.</div>') +
+          }).join('') : '<div class="hint">\u0421\u0432\u044f\u0437\u0435\u0439 \u043f\u043e\u043a\u0430 \u043d\u0435\u0442</div>') +
 
           '<div class="divider"></div>' +
-          '<h3 style="margin:0 0 8px;font-size:14px">Упоминания в лоре</h3>' +
-          (linkedLore.length ? linkedLore.map((l) =>
-            '<div class="rel-item"><span class="chip chip-purple">' + BS.esc(l.category) + '</span><span>' + BS.esc(l.title) + '</span></div>'
-          ).join('') : '<div class="hint">Персонаж ещё не привязан к статьям лора.</div>') +
-
+          '<h3 style="margin:0 0 10px;font-size:13.5px">\u0423\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f \u0432 \u0433\u043b\u0430\u0432\u0430\u0445</h3>' +
+          (linkedLore.length ? '<div class="row gap-sm wrap">' + linkedLore.map((l) => '<span class="chip chip-purple">' + BS.esc(l.title) + '</span>').join('') + '</div>' : '<div class="hint">\u0412 \u043b\u043e\u0440\u0435 \u043f\u043e\u043a\u0430 \u043d\u0435\u0442 \u0441\u0441\u044b\u043b\u043e\u043a \u043d\u0430 \u044d\u0442\u043e\u0433\u043e \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430</div>') +
+          '<div class="hint" style="margin-top:10px">' + (mentions.length ? 'POV-\u0433\u043b\u0430\u0432\u044b: ' + mentions.map((m) => BS.esc(m.chapter.title)).join(', ') : 'POV-\u0433\u043b\u0430\u0432 \u0441 \u044d\u0442\u0438\u043c \u0438\u043c\u0435\u043d\u0435\u043c \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e.') + '</div>' +
           '<div class="divider"></div>' +
-          '<h3 style="margin:0 0 8px;font-size:14px">Главы от лица персонажа</h3>' +
-          (mentions.length ? mentions.map((m) =>
-            '<div class="rel-item"><span class="chip chip-blue">POV</span><span>' + BS.esc(m.chapter.title) + '</span></div>'
-          ).join('') : '<div class="hint">Нет глав с этой точкой зрения.</div>') +
+          '<button class="btn btn-danger" data-action="delete-char">\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -204,6 +261,8 @@
         else if (action === 'delete-char') deleteCharacter();
         else if (action === 'auto-layout') autoLayout();
         else if (action === 'manage-types') openTypeModal();
+        else if (action === 'pick-photo') pickPhoto();
+        else if (action === 'clear-photo') clearPhoto();
       });
     });
 
@@ -224,26 +283,38 @@
           const c = BS.byId(s.characters, selected.id);
           if (c) c[field] = val;
         }, 'quiet');
-        if (field === 'name' || field === 'color') {
+        if (field === 'name' || field === 'color' || field === 'photo') {
           const item = container.querySelector('[data-char="' + selected.id + '"]');
           if (item) {
-            const av = item.querySelector('.avatar');
-            if (av) {
-              av.style.background = BS.Store.state.settings && selected.color ? selected.color : av.style.background;
-              av.textContent = BS.initials(el.value);
-            }
+            const oldAv = item.querySelector('.avatar');
+            if (oldAv) oldAv.replaceWith(BS.avatarHtml(BS.byId(BS.Store.state.characters, selected.id)));
             const nm = item.querySelector('.char-name');
-            if (nm) nm.textContent = el.value || 'Без имени';
-          }
-          if (field === 'color') {
-            const headAv = container.querySelector('.char-header .avatar');
-            if (headAv) headAv.style.background = el.value;
+            if (nm) nm.textContent = (BS.byId(BS.Store.state.characters, selected.id) || {}).name || 'Без имени';
           }
         }
       });
     });
 
     if (mode === 'graph') bindGraph(state);
+  }
+
+  async function pickPhoto() {
+    const c = selectChar(BS.Store.state);
+    if (!c) return;
+    if (!window.api || !window.api.openImageDialog) { BS.toast('Выбор изображения недоступен'); return; }
+    try {
+      const dataUrl = await window.api.openImageDialog();
+      if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return;
+      BS.Store.update((s) => { const t = BS.byId(s.characters, c.id); if (t) t.photo = dataUrl; });
+      BS.toast('Фото загружено');
+    } catch (err) { BS.toast('Не удалось загрузить фото'); }
+  }
+
+  function clearPhoto() {
+    const c = selectChar(BS.Store.state);
+    if (!c) return;
+    BS.Store.update((s) => { const t = BS.byId(s.characters, c.id); if (t) t.photo = ''; });
+    BS.toast('Фото удалено');
   }
 
   function bindGraph(state) {

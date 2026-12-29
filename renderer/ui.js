@@ -62,8 +62,12 @@
     return String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
   };
 
-  BS.avatarHtml = function (char) {
-    return '<div class="avatar" style="background:' + BS.esc(char.color || '#d8a25e') + '">' + BS.esc(BS.initials(char.name)) + '</div>';
+  BS.avatarHtml = function (char, cls) {
+    const extra = cls ? ' ' + cls : '';
+    if (char && char.photo) {
+      return '<div class="avatar avatar-photo' + extra + '" style="background:' + BS.esc(char.color || '#d8a25e') + '"><img src="' + BS.esc(char.photo) + '" alt="" /></div>';
+    }
+    return '<div class="avatar' + extra + '" style="background:' + BS.esc((char && char.color) || '#d8a25e') + '">' + BS.esc(BS.initials(char && char.name)) + '</div>';
   };
 
   BS.tagChips = function (tags) {

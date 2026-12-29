@@ -62,7 +62,7 @@ window.BS = window.BS || {};
   };
 
   BS.CHARACTER_COLORS = ['#d8a25e', '#7aa7d9', '#7dbb94', '#a58bd0', '#d47c7c', '#d99bbf', '#84c2c0', '#c9b46a'];
-  BS.LORE_CATEGORIES = ['Мир', 'Магия', 'История', 'Места', 'Организации', 'Артефакты', 'Народы', 'Другое'];
+  BS.LORE_CATEGORIES = ['Мир', 'Магия', 'История', 'Исторические личности', 'Места', 'Организации', 'Артефакты', 'Народы', 'Другое'];
   BS.LORE_LINK_TYPES = ['Привело к', 'Произошло раньше', 'Связано с', 'Прервало', 'Подсказывает'];
   BS.BEAT_LINK_TYPES = ['Приводит к', 'Параллельно', 'Флешбэк', 'Отсылка', 'Противоречит'];
   BS.DEFAULT_IDEA_GROUPS = [
@@ -118,6 +118,49 @@ window.BS = window.BS || {};
 
   const ALLOWED_TAGS = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SPAN', 'SUP', 'SUB', 'BLOCKQUOTE', 'H3', 'H4', 'UL', 'OL', 'LI', 'MARK', 'HR']);
   const ALLOWED_CLASS = /^(fs-xs|fs-sm|fs-lg|small-text|hl|fn-ref|align-center|align-right|align-left|scene-break)(\s+|$)/;
+
+  BS.sanitizeLoreHtml = function (html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const allowed = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'BR', 'DIV', 'P', 'SPAN', 'A']);
+    const walk = (node) => {
+      Array.from(node.childNodes).forEach((child) => {
+        if (child.nodeType === Node.ELEMENT_NODE) {
+          if (!allowed.has(child.tagName)) {
+            const frag = doc.createDocumentFragment();
+            while (child.firstChild) frag.appendChild(child.firstChild);
+            child.replaceWith(frag);
+            walk(frag);
+            return;
+          }
+          Array.from(child.attributes).forEach((attr) => {
+            const name = attr.name.toLowerCase();
+            if (child.tagName === 'A' && (name === 'data-lore-link' || name === 'href' || name === 'title' || name === 'class')) return;
+            child.removeAttribute(attr.name);
+          });
+          if (child.tagName === 'A') {
+            const id = (child.getAttribute('data-lore-link') || child.getAttribute('href') || '').replace(/^#lore:/, '').trim();
+            if (id) {
+              child.setAttribute('data-lore-link', id);
+              child.setAttribute('href', '#lore:' + id);
+              child.classList.add('lore-inline-link');
+              child.removeAttribute('target');
+            } else {
+              const frag = doc.createDocumentFragment();
+              while (child.firstChild) frag.appendChild(child.firstChild);
+              child.replaceWith(frag);
+              walk(frag);
+              return;
+            }
+          }
+          walk(child);
+        } else if (child.nodeType === Node.COMMENT_NODE) {
+          child.remove();
+        }
+      });
+    };
+    walk(doc.body);
+    return doc.body.innerHTML.replace(/<div><br><\/div>/g, '<br>').trim();
+  };
 
   BS.sanitizeHtml = function (html) {
     const el = document.createElement('div');
@@ -413,14 +456,15 @@ window.BS = window.BS || {};
 
     const evFounding = { id: BS.uid('lore'), title: 'Основание Верескового порта', category: 'История', isEvent: true, date: '~742 г.', year: 742, summary: 'Город заложен на косе, от маяка до ратуши — семьдесят два шага.', body: 'Первые поселенцы отсчитали семьдесят два шага от маяка и поставили ратушу. С того счёта начался городской календарь.', tags: ['основание'], linkedCharacters: [], linkedLore: [], x: 90, y: 220 };
     const evPledge = { id: BS.uid('lore'), title: 'Клятва при маяке', category: 'История', isEvent: true, date: '~790 г.', year: 790, summary: 'Эйрон и совет порта заключают договор с хранителями Слова.', body: 'В обмен на защиту от штормов город обязался раз в столетие отдавать одно имя. Условие записали в свитках Архива, но не огласили жителям.', tags: ['сделка'], linkedCharacters: [eiron.id], linkedLore: [], x: 350, y: 110 };
-    const evAsh = { id: BS.uid('lore'), title: 'Пепельный май', category: 'История', isEvent: true, date: '7 лет назад', year: 1033, summary: 'Ночь, когда колокольня отозвала голос, а залив покрылся золой.', body: 'Семь лет назад в мае над Вересковым портом прошёл пепельный дождь. К утру колокол замолчал, а в реестрах исчезли тридцать два имени. Официально это назвали штормом. Те, кто помнит ту ночь, называют её Сделкой.', tags: ['событие', 'залив'], linkedCharacters: [lira.id, eiron.id], linkedLore: [], x: 620, y: 220 };
+    const evAsh = { id: BS.uid('lore'), title: 'Пепельный май', category: 'История', isEvent: true, date: '7 лет назад', year: 1033, summary: 'Ночь, когда колокольня отозвала голос, а залив покрылся золой.', body: 'Семь лет назад в мае над Вересковым портом прошёл пепельный дождь. К утру колокол замолчал, а в реестрах исчезли тридцать два имени. Официально это назвали штормом. Те, кто помнит ту ночь, называют её Сделкой. ' + '<a href="#lore:' + evFounding.id + '" data-lore-link="' + evFounding.id + '" class="lore-inline-link">Отсылка к Основанию верескового порта</a>' + '', tags: ['событие', 'залив'], linkedCharacters: [lira.id, eiron.id], linkedLore: [], x: 620, y: 220 };
     const evReturn = { id: BS.uid('lore'), title: 'Возвращение Лиры', category: 'История', isEvent: true, date: 'Настоящее время', year: 1040, summary: 'Лира приезжает в порт и находит колокольню молчащей.', body: 'После семи лет отсутствия Лира возвращается за следом брата. Молчащий колокол становится первым доказательством, что Сделка не завершена.', tags: ['событие', 'главная'], linkedCharacters: [lira.id], linkedLore: [], x: 890, y: 220 };
 
     const loreWord = { id: BS.uid('lore'), title: 'Отозванное Слово', category: 'Магия', isEvent: false, date: '', summary: 'Правило, по которому имя можно обменять на память города.', body: 'Слово не исчезает — оно переходит к тому, кто принял условие. Отозванное имя перестаёт звучать в колоколе, но продолжает жить в свитках Архива. Плата за возврат всегда равна одному воспоминанию.', tags: ['магия', 'имена'], linkedCharacters: [mira.id], linkedLore: [], x: 620, y: 430 };
     const lorePort = { id: BS.uid('lore'), title: 'Вересковый порт', category: 'Места', isEvent: false, date: '', summary: 'Город на семьдесят два шага от маяка до ратуши.', body: 'Порт стоит на узкой косе. Главная достопримечательность — колокольня без языка, которую жители обходят стороной. Улицы именуются по числу шагов от набережной.', tags: ['город'], linkedCharacters: [lira.id], linkedLore: [], x: 90, y: 430 };
     const loreArchive = { id: BS.uid('lore'), title: 'Архив под ратушей', category: 'Организации', isEvent: false, date: '', summary: 'Хранилище свитков, где за доступ берут имена.', body: 'Архив не подчиняется совету порта. Сторож единолично решает, кому открыть нижний зал. Говорят, в самом низу лежат свитки с именами тех, кто ещё не родился.', tags: ['свитки', 'сделка'], linkedCharacters: [mira.id], linkedLore: [], x: 350, y: 430 };
 
-    s.lore = [evAsh, loreWord, lorePort, loreArchive, evFounding, evPledge, evReturn];
+    const figIvan = { id: BS.uid('lore'), title: 'Иван IV Грозный', category: 'Исторические личности', isEvent: false, isFigure: true, fullName: 'Иван Васильевич', lifeYears: '1530–1584', date: 'XVI век', summary: 'Первый русский царь, образец державной власти и её цены.', biography: 'Правил с 1547 года, провел централизацию управления, присоединил Казань и Астрахань. Его эпоха часто служит ориентиром для исторических сюжетов о власти и доверии.', body: '', tags: ['история', 'личность'], linkedCharacters: [], linkedLore: [], x: 60, y: 330 };
+    s.lore = [evAsh, loreWord, lorePort, loreArchive, evFounding, evPledge, evReturn, figIvan];
     s.loreLinks = [
       { id: BS.uid('llink'), from: evFounding.id, to: evPledge.id, type: 'Произошло раньше', description: 'Через полвека после основания город вступил в договор.' },
       { id: BS.uid('llink'), from: evPledge.id, to: evAsh.id, type: 'Привело к', description: 'Условие клятвы было выполнено в Пепельный май: тридцать два имени отозваны.' },
@@ -519,7 +563,9 @@ window.BS = window.BS || {};
       }) : []
     })) : base.parts;
     s.characters = Array.isArray(raw.characters) ? raw.characters.map((c) => Object.assign({
-      name: '', role: '', age: '', appearance: '', personality: '', motivation: '', arc: '', notes: '', color: '#d8a25e', tags: [], x: 200, y: 150
+      name: '', role: '', age: '', appearance: '', personality: '', motivation: '', arc: '', notes: '', color: '#d8a25e', tags: [], x: 200, y: 150,
+      photo: '', fullName: '', alias: '', birth: '', death: '', origin: '', occupation: '', status: '', height: '', eyes: '', hair: '', voice: '',
+      strengths: '', weaknesses: '', fears: '', habits: '', speech: '', secrets: '', relationsNote: '', items: '', quotes: '', bio: ''
     }, c)) : [];
     s.relationships = Array.isArray(raw.relationships) ? raw.relationships : [];
     s.relationTypes = Array.isArray(raw.relationTypes) && raw.relationTypes.length
@@ -527,7 +573,8 @@ window.BS = window.BS || {};
       : Array.from(new Set(BS.RELATION_TYPES.concat(s.relationships.map((r) => r.type).filter(Boolean))));
     s.lore = Array.isArray(raw.lore) ? raw.lore.map((l) => Object.assign({
       title: '', category: 'Другое', summary: '', body: '', tags: [], linkedCharacters: [], linkedLore: [],
-      isEvent: false, date: '', year: null, x: 0, y: 0
+      isEvent: false, date: '', year: null, x: 0, y: 0,
+      isFigure: false, lifeYears: '', fullName: '', biography: '', image: ''
     }, l)) : [];
     s.loreCategories = Array.isArray(raw.loreCategories) && raw.loreCategories.length
       ? raw.loreCategories.slice()

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -361,15 +361,22 @@ ipcMain.handle('import:file', async () => {
 
 ipcMain.handle('dialog:openImage', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Подложка карты мира',
+    title: 'Выберите изображение',
     properties: ['openFile'],
     filters: [{ name: 'Изображения', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
   });
   if (result.canceled || !result.filePaths.length) return null;
   const file = result.filePaths[0];
   const ext = path.extname(file).slice(1).toLowerCase();
-  const mime = ext === 'jpg' ? 'jpeg' : ext;
-  return 'data:image/' + mime + ';base64,' + fs.readFileSync(file).toString('base64');
+  const img = nativeImage.createFromPath(file);
+  if (img.isEmpty()) return 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';base64,' + fs.readFileSync(file).toString('base64');
+  const size = img.getSize();
+  const scale = Math.min(1, 900 / Math.max(size.width || 1, size.height || 1));
+  const fitted = scale < 1
+    ? img.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)), quality: 'good' })
+    : img;
+  if (ext === 'png') return 'data:image/png;base64,' + fitted.toPNG().toString('base64');
+  return 'data:image/jpeg;base64,' + fitted.toJPEG(82).toString('base64');
 });
 
 ipcMain.handle('dialog:exportImage', async (_event, { base64, defaultName }) => {

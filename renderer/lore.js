@@ -22,6 +22,13 @@
     '<button class="btn btn-sm btn-ghost" data-action="manage-cats" style="margin-left:auto" title="Добавить, переименовать или удалить категории">⚙ Категории</button>';
   }
 
+  function loreBodyToHtml(body) {
+    const raw = String(body || '');
+    if (!raw) return '';
+    if (/<(?:a|b|strong|i|em|u|s|br|div|p|span)(?:\s|>)/i.test(raw)) return BS.sanitizeLoreHtml(raw);
+    return BS.esc(raw).replace(/\n/g, '<br>');
+  }
+
   function renderDetail(state, l) {
     const charLinks = state.characters.map((c) => {
       const on = (l.linkedCharacters || []).includes(c.id);
@@ -35,48 +42,69 @@
     const related = (state.loreLinks || []).filter((link) => link.from === l.id || link.to === l.id);
     const relatedHtml = related.map((link) => {
       const from = BS.byId(state.lore, link.from), to = BS.byId(state.lore, link.to);
-      const direction = link.from === l.id ? '→' : '←';
+      const direction = link.from === l.id ? '\u2192' : '\u2190';
       return '<div class="rel-item" data-llink="' + BS.esc(link.id) + '">' +
         '<span class="rel-badge">' + BS.esc(link.type) + '</span>' +
-        '<div style="flex:1;min-width:0"><div>' + direction + ' <b>' + BS.esc(link.from === l.id ? (to ? to.title : '—') : (from ? from.title : '—')) + '</b></div>' +
+        '<div style="flex:1;min-width:0"><div>' + direction + ' <b>' + BS.esc(link.from === l.id ? (to ? to.title : '\u2014') : (from ? from.title : '\u2014')) + '</b></div>' +
         (link.description ? '<div class="card-text">' + BS.esc(link.description) + '</div>' : '') + '</div>' +
-        '<button class="btn btn-icon btn-ghost" data-del-llink="' + BS.esc(link.id) + '" title="Удалить связь">✕</button>' +
+        '<button class="btn btn-icon btn-ghost" data-del-llink="' + BS.esc(link.id) + '" title="\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0441\u0432\u044f\u0437\u044c">\u2715</button>' +
       '</div>';
     }).join('');
+
+    const isFigure = !!l.isFigure || l.category === '\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438';
+    const figureBlock = !isFigure ? '' :
+      '<div class="divider"></div>' +
+      '<h3 style="margin:0 0 10px;font-size:13.5px">\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u044c</h3>' +
+      '<div class="field-row">' +
+        '<div class="field"><label class="field-label">\u041f\u043e\u043b\u043d\u043e\u0435 \u0438\u043c\u044f</label><input class="input" data-lf="fullName" value="' + BS.esc(l.fullName || '') + '" placeholder="\u0418\u043c\u044f, \u0442\u0438\u0442\u0443\u043b, \u0434\u0438\u043d\u0430\u0441\u0442\u0438\u044f" /></div>' +
+        '<div class="field"><label class="field-label">\u0413\u043e\u0434\u044b \u0436\u0438\u0437\u043d\u0438</label><input class="input" data-lf="lifeYears" value="' + BS.esc(l.lifeYears || '') + '" placeholder="\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 1120\u20131187" /></div>' +
+      '</div>' +
+      '<div class="field"><label class="field-label">\u0411\u0438\u043e\u0433\u0440\u0430\u0444\u0438\u044f</label><textarea class="textarea" data-lf="biography" style="min-height:140px" placeholder="\u041a\u043b\u044e\u0447\u0435\u0432\u044b\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u044f \u0436\u0438\u0437\u043d\u0438, \u043d\u0430\u0441\u043b\u0435\u0434\u0438\u0435, \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u0434\u043b\u044f \u043c\u0438\u0440\u0430...">' + BS.esc(l.biography || '') + '</textarea></div>';
+
+    const bodyHtml = loreBodyToHtml(l.body);
 
     return '<div class="lore-detail">' +
       '<div class="row-between" style="margin-bottom:16px"><div class="row gap-sm wrap">' +
         '<span class="chip chip-purple">' + BS.esc(l.category) + '</span>' +
-        (l.isEvent ? '<span class="chip chip-accent">● Событие</span>' : '') +
-        (l.date ? '<span class="chip chip-blue">' + BS.esc(l.date) + '</span>' : '') +
+        (l.isEvent ? '<span class="chip chip-accent">\u25cf \u0421\u043e\u0431\u044b\u0442\u0438\u0435</span>' : '') +
+        (isFigure ? '<span class="chip chip-blue">\u2605 \u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u044c</span>' : '') +
+        (l.lifeYears ? '<span class="chip" id="lore-years-chip">' + BS.esc(l.lifeYears) + '</span>' : (l.date ? '<span class="chip chip-blue">' + BS.esc(l.date) + '</span>' : '')) +
         BS.tagChips(l.tags) +
-      '</div><button class="btn btn-sm btn-danger" data-action="delete-lore">Удалить статью</button></div>' +
-      '<div class="field"><label class="field-label">Название</label><input class="input" style="font-size:18px;font-weight:650" data-lf="title" value="' + BS.esc(l.title) + '" /></div>' +
+      '</div><button class="btn btn-sm btn-danger" data-action="delete-lore">\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u044c\u044e</button></div>' +
+      '<div class="field"><label class="field-label">\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435</label><input class="input" style="font-size:18px;font-weight:650" data-lf="title" value="' + BS.esc(l.title) + '" /></div>' +
       '<div class="field-row">' +
-        '<div class="field"><label class="field-label">Категория</label><select class="select" data-lf="category">' + BS.selectOptions(categories(state), l.category) + '</select></div>' +
-        '<div class="field"><label class="field-label">Теги (через запятую)</label><input class="input" data-lf="tags" value="' + BS.esc((l.tags || []).join(', ')) + '" /></div>' +
+        '<div class="field"><label class="field-label">\u041a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f</label><select class="select" data-lf="category">' + BS.selectOptions(categories(state), l.category) + '</select></div>' +
+        '<div class="field"><label class="field-label">\u0422\u0435\u0433\u0438 (\u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u043f\u044f\u0442\u0443\u044e)</label><input class="input" data-lf="tags" value="' + BS.esc((l.tags || []).join(', ')) + '" /></div>' +
       '</div>' +
       '<div class="field-row">' +
-        '<div class="field"><label class="field-label">Хронология / дата события</label><input class="input" data-lf="date" value="' + BS.esc(l.date || '') + '" placeholder="Например: 7 лет назад" /></div>' +
-        '<div class="field"><label class="field-label">Тип записи</label><label class="row gap-sm" style="padding:7px 0;cursor:pointer">' +
-          '<input type="checkbox" data-lf="isEvent" ' + (l.isEvent ? 'checked' : '') + ' /> <span>Это событие (показывать на карте причин)</span></label></div>' +
+        '<div class="field"><label class="field-label">\u042d\u043f\u043e\u0445\u0430 / \u0434\u0430\u0442\u0430</label><input class="input" data-lf="date" value="' + BS.esc(l.date || '') + '" placeholder="\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 7 \u043b\u0435\u0442 \u043d\u0430\u0437\u0430\u0434" /></div>' +
+        '<div class="field"><label class="field-label">\u0422\u0438\u043f \u0437\u0430\u043f\u0438\u0441\u0438</label><div class="row gap-sm" style="padding:7px 0;flex-wrap:wrap">' +
+          '<label class="row gap-sm" style="cursor:pointer"><input type="checkbox" data-lf="isEvent" ' + (l.isEvent ? 'checked' : '') + ' /> <span>\u0421\u043e\u0431\u044b\u0442\u0438\u0435</span></label>' +
+          '<label class="row gap-sm" style="cursor:pointer;margin-left:10px"><input type="checkbox" data-lf="isFigure" ' + (l.isFigure ? 'checked' : '') + ' /> <span>\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u044c</span></label>' +
+        '</div></div>' +
       '</div>' +
       '<div class="field-row">' +
-        '<div class="field"><label class="field-label">Год для хроники</label><input class="input" type="number" data-lf="year" value="' + (l.year == null ? '' : BS.esc(l.year)) + '" placeholder="Например: 742 или -120" /></div>' +
+        '<div class="field"><label class="field-label">\u0413\u043e\u0434 \u0434\u043b\u044f \u0445\u0440\u043e\u043d\u0438\u043a\u0438</label><input class="input" type="number" data-lf="year" value="' + (l.year == null ? '' : BS.esc(l.year)) + '" placeholder="\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 742 \u0438\u043b\u0438 -120" /></div>' +
         '<div class="field"></div>' +
       '</div>' +
-      '<div class="field"><label class="field-label">Краткое описание</label><input class="input" data-lf="summary" value="' + BS.esc(l.summary) + '" /></div>' +
-      '<div class="field"><label class="field-label">Статья</label><textarea class="textarea lore-body" data-lf="body" style="min-height:190px">' + BS.esc(l.body) + '</textarea></div>' +
+      '<div class="field"><label class="field-label">\u041a\u0440\u0430\u0442\u043a\u043e\u0435 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435</label><input class="input" data-lf="summary" value="' + BS.esc(l.summary) + '" /></div>' +
+      figureBlock +
+      '<div class="field" style="margin-top:10px">' +
+        '<div class="row-between" style="margin-bottom:6px"><label class="field-label" style="margin:0">\u0421\u0442\u0430\u0442\u044c\u044f</label>' +
+          '<div class="row gap-sm"><button class="btn btn-sm" data-action="insert-lore-link" type="button">\u2197 \u0421\u0441\u044b\u043b\u043a\u0430 \u043d\u0430 \u0441\u043e\u0431\u044b\u0442\u0438\u0435</button></div></div>' +
+        '<div class="lore-body-editor" id="lore-body-editor" contenteditable="true" data-placeholder="\u041d\u0430\u043f\u0438\u0448\u0438\u0442\u0435 \u0441\u0442\u0430\u0442\u044c\u044e. \u041c\u043e\u0436\u043d\u043e \u0432\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c \u0441\u0441\u044b\u043b\u043a\u0438 \u043d\u0430 \u0434\u0440\u0443\u0433\u0438\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u044f.">' + bodyHtml + '</div>' +
+        '<div class="hint" style="margin-top:6px">\u041f\u043e\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u043a\u0443\u0440\u0441\u043e\u0440 \u0432 \u0442\u0435\u043a\u0441\u0442 \u0438 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u00ab\u0421\u0441\u044b\u043b\u043a\u0430 \u043d\u0430 \u0441\u043e\u0431\u044b\u0442\u0438\u0435\u00bb, \u0447\u0442\u043e\u0431\u044b \u0432\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0441\u0441\u044b\u043b\u043a\u0443 \u043d\u0430 \u0434\u0440\u0443\u0433\u0443\u044e \u0441\u0442\u0430\u0442\u044c\u044e/\u0441\u043e\u0431\u044b\u0442\u0438\u0435.</div>' +
+      '</div>' +
       '<div class="divider"></div>' +
-      '<div class="row-between" style="margin-bottom:8px"><h3 style="margin:0;font-size:13.5px">Причинно-следственные связи (' + related.length + ')</h3>' +
-        '<div class="row gap-sm"><button class="btn btn-sm" data-action="lore-map">Открыть карту</button>' +
-        '<button class="btn btn-sm btn-primary" data-action="add-llink">＋ Связь</button></div></div>' +
-      (relatedHtml || '<div class="hint">Связей пока нет. Укажите, какое событие привело к этому или что оно вызвало.</div>') +
+      '<div class="row-between" style="margin-bottom:8px"><h3 style="margin:0;font-size:13.5px">\u041f\u0440\u0438\u0447\u0438\u043d\u043d\u043e-\u0441\u043b\u0435\u0434\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0435 \u0441\u0432\u044f\u0437\u0438 (' + related.length + ')</h3>' +
+        '<div class="row gap-sm"><button class="btn btn-sm" data-action="lore-map">\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043a\u0430\u0440\u0442\u0443</button>' +
+        '<button class="btn btn-sm btn-primary" data-action="add-llink">\uff0b \u0421\u0432\u044f\u0437\u044c</button></div></div>' +
+      (relatedHtml || '<div class="hint">\u0421\u0432\u044f\u0437\u0435\u0439 \u043f\u043e\u043a\u0430 \u043d\u0435\u0442. \u0423\u043a\u0430\u0436\u0438\u0442\u0435, \u043a\u0430\u043a\u043e\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u0435 \u043f\u0440\u0438\u0432\u0435\u043b\u043e \u043a \u044d\u0442\u043e\u043c\u0443 \u0438\u043b\u0438 \u0447\u0442\u043e \u043e\u043d\u043e \u0432\u044b\u0437\u0432\u0430\u043b\u043e.</div>') +
       '<div class="divider"></div>' +
-      '<h3 style="margin:0 0 8px;font-size:13.5px">Связанные персонажи</h3>' +
-      '<div class="link-chips">' + (charLinks || '<span class="hint">Персонажей пока нет</span>') + '</div>' +
-      '<h3 style="margin:18px 0 8px;font-size:13.5px">Связанные статьи</h3>' +
-      '<div class="link-chips">' + (loreLinks || '<span class="hint">Других статей пока нет</span>') + '</div>' +
+      '<h3 style="margin:0 0 8px;font-size:13.5px">\u0421\u0432\u044f\u0437\u0430\u043d\u043d\u044b\u0435 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0438</h3>' +
+      '<div class="link-chips">' + (charLinks || '<span class="hint">\u041f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439 \u043f\u043e\u043a\u0430 \u043d\u0435\u0442</span>') + '</div>' +
+      '<h3 style="margin:18px 0 8px;font-size:13.5px">\u0421\u0432\u044f\u0437\u0430\u043d\u043d\u044b\u0435 \u0441\u0442\u0430\u0442\u044c\u0438</h3>' +
+      '<div class="link-chips">' + (loreLinks || '<span class="hint">\u0414\u0440\u0443\u0433\u0438\u0445 \u0441\u0442\u0430\u0442\u0435\u0439 \u043f\u043e\u043a\u0430 \u043d\u0435\u0442</span>') + '</div>' +
     '</div>';
   }
 
@@ -119,7 +147,7 @@
         '<rect class="graph-card-rect ' + (selected ? 'selected' : '') + '" width="170" height="64" rx="9" />' +
         (l.isEvent ? '<circle cx="14" cy="16" r="4" fill="#d8a25e" />' : '<circle cx="14" cy="16" r="4" fill="#7aa7d9" />') +
         '<text class="graph-card-title" x="25" y="20">' + BS.esc(title) + '</text>' +
-        '<text class="graph-card-sub" x="14" y="42">' + BS.esc([l.date, l.category].filter(Boolean).join(' · ') || 'статья') + '</text>' +
+        '<text class="graph-card-sub" x="14" y="42">' + BS.esc([l.lifeYears || l.date, l.category].filter(Boolean).join(' · ') || 'статья') + '</text>' +
         '</g>';
     });
 
@@ -228,17 +256,17 @@
     const state = BS.Store.state;
     const current = selectedLore(state);
     const visible = state.lore.filter((l) =>
-      (category === 'Все' || l.category === category) &&
-      (!query || (l.title + ' ' + l.summary + ' ' + (l.tags || []).join(' ')).toLowerCase().includes(query.toLowerCase()))
+      (category === '\u0412\u0441\u0435' || l.category === category) &&
+      (!query || (l.title + ' ' + l.summary + ' ' + (l.tags || []).join(' ') + ' ' + (l.lifeYears || '') + ' ' + (l.biography || '')).toLowerCase().includes(query.toLowerCase()))
     );
 
     container.innerHTML =
       '<div class="section-header">' +
-        '<div><h2>Лор и мир</h2><div class="section-sub">' + state.lore.length + ' статей · ' + (state.loreLinks || []).length + ' причинно-следственных связей</div></div>' +
+        '<div><h2>\u041b\u043e\u0440 \u0438 \u043c\u0438\u0440</h2><div class="section-sub">' + state.lore.length + ' \u0441\u0442\u0430\u0442\u0435\u0439 \xb7 ' + (state.loreLinks || []).length + ' \u043f\u0440\u0438\u0447\u0438\u043d\u043d\u043e-\u0441\u043b\u0435\u0434\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0445 \u0441\u0432\u044f\u0437\u0435\u0439</div></div>' +
         '<div class="header-actions">' +
-          '<button class="tab-btn ' + (mode === 'detail' ? 'active' : '') + '" data-mode="detail">Статьи</button>' +
-          '<button class="tab-btn ' + (mode === 'map' ? 'active' : '') + '" data-mode="map">Карта связей</button>' +
-          '<button class="btn btn-primary" data-action="add-lore">＋ Статья</button>' +
+          '<button class="tab-btn ' + (mode === 'detail' ? 'active' : '') + '" data-mode="detail">\u0421\u0442\u0430\u0442\u044c\u0438</button>' +
+          '<button class="tab-btn ' + (mode === 'map' ? 'active' : '') + '" data-mode="map">\u041a\u0430\u0440\u0442\u0430 \u0441\u0432\u044f\u0437\u0435\u0439</button>' +
+          '<button class="btn btn-primary" data-action="add-lore">\uff0b \u0421\u0442\u0430\u0442\u044c\u044f</button>' +
         '</div>' +
       '</div>' +
       '<div class="lore-cat-tabs" id="lore-cat-tabs">' + renderTabs(state) + '</div>' +
@@ -246,20 +274,23 @@
         '<div class="lore-layout">' +
           '<aside class="lore-list">' +
             '<div class="side-head" style="display:block">' +
-              '<input id="lore-search" class="input" style="padding:6px 9px;font-size:12px" placeholder="Поиск по статьям…" value="' + BS.esc(query) + '" />' +
+              '<input id="lore-search" class="input" style="padding:6px 9px;font-size:12px" placeholder="\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u0441\u0442\u0430\u0442\u044c\u044f\u043c\u2026" value="' + BS.esc(query) + '" />' +
             '</div>' +
             '<div class="lore-list-scroll">' +
-              (visible.length ? visible.map((l) =>
-                '<div class="lore-item ' + (current && current.id === l.id ? 'active' : '') + '" data-lore="' + BS.esc(l.id) + '">' +
-                  '<div class="row-between"><b style="font-size:13px">' + (l.isEvent ? '● ' : '') + BS.esc(l.title || 'Без названия') + '</b>' +
+              (visible.length ? visible.map((l) => {
+                const isFigure = !!l.isFigure || l.category === '\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438';
+                const marker = l.isEvent ? '\u25cf ' : (isFigure ? '\u2605 ' : '');
+                const sub = (isFigure && l.lifeYears) ? (l.lifeYears + (l.summary ? ' \xb7 ' + l.summary : '')) : ((l.date ? l.date + ' \xb7 ' : '') + (l.summary || '\u041d\u0435\u0442 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f'));
+                return '<div class="lore-item ' + (current && current.id === l.id ? 'active' : '') + '" data-lore="' + BS.esc(l.id) + '">' +
+                  '<div class="row-between"><b style="font-size:13px">' + marker + BS.esc(l.title || '\u0411\u0435\u0437 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044f') + '</b>' +
                   '<span class="chip chip-purple">' + BS.esc(l.category) + '</span></div>' +
-                  '<div class="card-text" style="margin-top:3px;font-size:11.5px">' + BS.esc(l.date ? l.date + ' · ' : '') + BS.esc(l.summary || 'Нет описания') + '</div>' +
-                '</div>'
-              ).join('') : '<div class="hint" style="padding:12px">Статей не найдено</div>') +
+                  '<div class="card-text" style="margin-top:3px;font-size:11.5px">' + BS.esc(sub) + '</div>' +
+                '</div>';
+              }).join('') : '<div class="hint" style="padding:12px">\u0421\u0442\u0430\u0442\u0435\u0439 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e</div>') +
             '</div>' +
           '</aside>' +
-          (current ? renderDetail(state, current) : '<div class="empty-state" style="flex:1"><div class="big">📖</div><div>Создайте первую статью лора</div>' +
-            '<button class="btn btn-primary" data-action="add-lore">＋ Статья</button></div>') +
+          (current ? renderDetail(state, current) : '<div class="empty-state" style="flex:1"><div class="big">\U0001f4d6</div><div>\u0421\u043e\u0437\u0434\u0430\u0439\u0442\u0435 \u043f\u0435\u0440\u0432\u0443\u044e \u0441\u0442\u0430\u0442\u044c\u044e \u043b\u043e\u0440\u0430</div>' +
+            '<button class="btn btn-primary" data-action="add-lore">\uff0b \u0421\u0442\u0430\u0442\u044c\u044f</button></div>') +
         '</div>');
 
     if (mode === 'map') {
@@ -301,7 +332,7 @@
     if (!current || mode !== 'detail') return;
 
     BS.on(container, '[data-action="delete-lore"]', 'click', () => {
-      BS.confirm('Удалить статью?', '«' + current.title + '» и её связи будут удалены.').then((ok) => {
+      BS.confirm('\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u044c\u044e?', '\xab' + current.title + '\xbb \u0438 \u0435\u0451 \u0441\u0432\u044f\u0437\u0438 \u0431\u0443\u0434\u0443\u0442 \u0443\u0434\u0430\u043b\u0435\u043d\u044b.').then((ok) => {
         if (!ok) return;
         BS.Store.update((s) => {
           s.lore = s.lore.filter((l) => l.id !== current.id);
@@ -309,7 +340,7 @@
           s.loreLinks = s.loreLinks.filter((link) => link.from !== current.id && link.to !== current.id);
           s.settings.activeLoreId = s.lore[0] ? s.lore[0].id : null;
         });
-        BS.toast('Статья удалена');
+        BS.toast('\u0421\u0442\u0430\u0442\u044c\u044f \u0443\u0434\u0430\u043b\u0435\u043d\u0430');
       });
     });
 
@@ -325,12 +356,101 @@
           if (item) item[field] = val;
         }, 'quiet');
         if (field === 'title') {
+          const updated = BS.byId(BS.Store.state.lore, current.id) || {};
           const row = container.querySelector('[data-lore="' + current.id + '"] b');
-          if (row) row.textContent = (BS.byId(BS.Store.state.lore, current.id).isEvent ? '● ' : '') + (val || 'Без названия');
+          if (row) row.textContent = (updated.isEvent ? '\u25cf ' : (updated.isFigure || updated.category === '\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438' ? '\u2605 ' : '')) + (val || '\u0411\u0435\u0437 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044f');
+          return;
         }
-        if (field === 'category') {
-          const chip = container.querySelector('[data-lore="' + current.id + '"] .chip');
-          if (chip) chip.textContent = val;
+        if (field === 'lifeYears') {
+          const chip = container.querySelector('#lore-years-chip');
+          if (chip) chip.textContent = val || '\u2014';
+          return;
+        }
+        if (field === 'isEvent' || field === 'isFigure' || field === 'category') {
+          render();
+          return;
+        }
+      });
+    });
+
+    const bodyEditor = container.querySelector('#lore-body-editor');
+    if (bodyEditor) {
+      let saveTimer = null;
+      const saveBody = () => {
+        const html = BS.sanitizeLoreHtml(bodyEditor.innerHTML);
+        BS.Store.update((s) => {
+          const item = BS.byId(s.lore, current.id);
+          if (item) item.body = html;
+        }, 'quiet');
+      };
+      bodyEditor.addEventListener('input', () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveBody, 300);
+      });
+      bodyEditor.addEventListener('blur', saveBody);
+      bodyEditor.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-lore-link]');
+        if (!link) return;
+        e.preventDefault();
+        const targetId = link.getAttribute('data-lore-link');
+        if (!targetId) return;
+        const target = BS.byId(BS.Store.state.lore, targetId);
+        if (!target) { BS.toast('\u0421\u0442\u0430\u0442\u044c\u044f \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u0430'); return; }
+        BS.Store.update((s) => { s.settings.activeLoreId = targetId; }, 'quiet');
+        render();
+      });
+    }
+
+    BS.on(container, '[data-action="insert-lore-link"]', 'click', () => {
+      const editor = container.querySelector('#lore-body-editor');
+      if (!editor) return;
+      const sel = window.getSelection();
+      let savedRange = null;
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0);
+        if (editor.contains(r.commonAncestorContainer)) savedRange = r.cloneRange();
+      }
+      const targets = (BS.Store.state.lore || []).filter((x) => x.id !== current.id);
+      if (!targets.length) { BS.toast('\u041d\u0435\u0442 \u0434\u0440\u0443\u0433\u0438\u0445 \u0441\u0442\u0430\u0442\u0435\u0439 \u0434\u043b\u044f \u0441\u0441\u044b\u043b\u043a\u0438'); return; }
+      BS.modal({
+        title: '\u0421\u0441\u044b\u043b\u043a\u0430 \u043d\u0430 \u0441\u043e\u0431\u044b\u0442\u0438\u0435 / \u0441\u0442\u0430\u0442\u044c\u044e',
+        body: '<div class="field"><label class="field-label">\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u0442\u0430\u0442\u044c\u044e</label><select id="lref-target" class="select">' +
+          BS.selectOptions(targets.map((x) => ({ value: x.id, label: (x.isEvent ? '\u25cf ' : (x.isFigure ? '\u2605 ' : '')) + x.title + (x.lifeYears ? ' (' + x.lifeYears + ')' : (x.date ? ' \u2014 ' + x.date : '')) })), targets[0].id) +
+          '</select></div>' +
+          '<div class="field"><label class="field-label">\u0422\u0435\u043a\u0441\u0442 \u0441\u0441\u044b\u043b\u043a\u0438 (\u043d\u0435\u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u043e)</label><input id="lref-label" class="input" placeholder="\u041e\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u043f\u0443\u0441\u0442\u044b\u043c, \u0447\u0442\u043e\u0431\u044b \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435" /></div>',
+        footer: '<button class="btn" data-close>\u041e\u0442\u043c\u0435\u043d\u0430</button><button class="btn btn-primary" data-ok>\u0412\u0441\u0442\u0430\u0432\u0438\u0442\u044c</button>',
+        onMount(modal, close) {
+          modal.querySelector('[data-ok]').addEventListener('click', () => {
+            const targetId = modal.querySelector('#lref-target').value;
+            const target = BS.byId(BS.Store.state.lore, targetId);
+            if (!target) return;
+            const label = modal.querySelector('#lref-label').value.trim() || target.title || '\u0441\u043e\u0431\u044b\u0442\u0438\u0435';
+            editor.focus();
+            const s = window.getSelection();
+            if (savedRange && s) { s.removeAllRanges(); s.addRange(savedRange); }
+            const a = document.createElement('a');
+            a.setAttribute('data-lore-link', targetId);
+            a.setAttribute('href', '#lore:' + targetId);
+            a.className = 'lore-inline-link';
+            a.textContent = label;
+            const range = (s && s.rangeCount) ? s.getRangeAt(0) : null;
+            if (range && editor.contains(range.commonAncestorContainer)) {
+              range.deleteContents();
+              range.insertNode(a);
+              range.setStartAfter(a);
+              range.collapse(true);
+              s.removeAllRanges();
+              s.addRange(range);
+            } else {
+              editor.appendChild(document.createTextNode(' '));
+              editor.appendChild(a);
+              editor.appendChild(document.createTextNode(' '));
+            }
+            const html = BS.sanitizeLoreHtml(editor.innerHTML);
+            BS.Store.update((st) => { const item = BS.byId(st.lore, current.id); if (item) item.body = html; }, 'quiet');
+            close();
+            BS.toast('\u0421\u0441\u044b\u043b\u043a\u0430 \u0432\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u0430');
+          });
         }
       });
     });
@@ -358,17 +478,19 @@
 
   function addLore(asEvent) {
     const id = BS.uid('lore');
+    const isFigureCat = category === '\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438';
     BS.Store.update((s) => {
       s.lore.push({
-        id, title: asEvent ? 'Новое событие' : 'Новая статья',
-        category: category === 'Все' ? (asEvent ? 'История' : 'Другое') : category,
+        id,
+        title: asEvent ? '\u041d\u043e\u0432\u043e\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u0435' : (isFigureCat ? '\u041d\u043e\u0432\u0430\u044f \u0438\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u044c' : '\u041d\u043e\u0432\u0430\u044f \u0441\u0442\u0430\u0442\u044c\u044f'),
+        category: category === '\u0412\u0441\u0435' ? (asEvent ? '\u0418\u0441\u0442\u043e\u0440\u0438\u044f' : '\u0414\u0440\u0443\u0433\u043e\u0435') : category,
         summary: '', body: '', tags: [], linkedCharacters: [], linkedLore: [],
-        isEvent: !!asEvent, date: '',
-        x: 60 + (s.lore.length % 3) * 240, y: 80 + Math.floor(s.lore.length / 3) * 120
+        isEvent: !!asEvent, date: '', year: null, x: 60 + (s.lore.length % 3) * 240, y: 80 + Math.floor(s.lore.length / 3) * 120,
+        isFigure: isFigureCat, lifeYears: '', fullName: '', biography: '', image: ''
       });
       s.settings.activeLoreId = id;
     });
-    category = 'Все';
+    category = '\u0412\u0441\u0435';
     mode = 'detail';
     render();
     const input = container.querySelector('[data-lf="title"]');

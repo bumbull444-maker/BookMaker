@@ -64,7 +64,7 @@
       go: () => BS.views.characters.select(c.id, 'detail')
     }));
     state.lore.forEach((l) => items.push({
-      kind: 'Лор', title: l.title, snippet: (l.summary || l.body || '').slice(0, 110),
+      kind: 'Лор', title: l.title, snippet: (l.summary || BS.htmlToText(l.body || '')).slice(0, 110),
       go: () => BS.views.lore.select(l.id)
     }));
     state.ideas.forEach((i) => items.push({
@@ -364,11 +364,51 @@
     const charsBefore = s().characters.length;
     document.querySelector('[data-action="add-char"]').click();
     check('adds character', s().characters.length === charsBefore + 1 && !!document.querySelector('[data-cf="name"]'));
+    const charFields = ['fullName', 'alias', 'origin', 'occupation', 'height', 'eyes', 'hair', 'voice', 'strengths', 'weaknesses', 'fears', 'habits', 'bio', 'secrets', 'items'];
+    check('character full dossier fields render', charFields.every((f) => !!document.querySelector('[data-cf="' + f + '"]')));
+    document.querySelector('[data-cf="fullName"]').value = '\u041f\u043e\u043b\u043d\u043e\u0435 \u0418\u043c\u044f';
+    document.querySelector('[data-cf="fullName"]').dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-cf="bio"]').value = '\u0411\u0438\u043e\u0433\u0440\u0430\u0444\u0438\u044f \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430';
+    document.querySelector('[data-cf="bio"]').dispatchEvent(new Event('input', { bubbles: true }));
+    const activeChar = BS.byId(s().characters, s().settings.activeCharacterId);
+    check('full dossier edits save', activeChar && activeChar.fullName === '\u041f\u043e\u043b\u043d\u043e\u0435 \u0418\u043c\u044f' &&
+      activeChar.bio === '\u0411\u0438\u043e\u0433\u0440\u0430\u0444\u0438\u044f \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0430');
+    BS.Store.update((d) => { BS.byId(d.characters, activeChar.id).photo = 'data:image/png;base64,iVBORw0KGgo='; }, 'quiet');
+    BS.views.characters.render();
+    check('character photo attaches and renders', !!document.querySelector('.char-photo[src^="data:image/png"]') &&
+      !!document.querySelector('.avatar-photo img[src^="data:image/png"]'));
 
     BS.navigate('lore');
     const loreBefore = s().lore.length;
     document.querySelector('[data-action="add-lore"]').click();
     check('adds lore entry', s().lore.length === loreBefore + 1);
+    BS.navigate('lore');
+    document.querySelector('[data-cat="\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438"]').click();
+    document.querySelector('[data-action="add-lore"]').click();
+    const figure = BS.byId(s().lore, s().settings.activeLoreId);
+    check('historical figure category creates figure article', !!figure && figure.isFigure === true &&
+      figure.category === '\u0418\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438' &&
+      !!document.querySelector('[data-lf="lifeYears"]') && !!document.querySelector('[data-lf="biography"]'));
+    document.querySelector('[data-lf="title"]').value = '\u0418\u0432\u0430\u043d \u0413\u0440\u043e\u0437\u043d\u044b\u0439';
+    document.querySelector('[data-lf="title"]').dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-lf="lifeYears"]').value = '1530\u20131584';
+    document.querySelector('[data-lf="lifeYears"]').dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-lf="biography"]').value = '\u0411\u0438\u043e\u0433\u0440\u0430\u0444\u0438\u044f \u0438\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u0438';
+    document.querySelector('[data-lf="biography"]').dispatchEvent(new Event('input', { bubbles: true }));
+    check('historical figure bio and years save', figure.title === '\u0418\u0432\u0430\u043d \u0413\u0440\u043e\u0437\u043d\u044b\u0439' &&
+      figure.lifeYears === '1530\u20131584' && figure.biography.includes('\u0438\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\u043e\u0439'));
+
+    const targetEvent = s().lore.find((l) => l.isEvent && l.id !== figure.id);
+    document.querySelector('[data-action="insert-lore-link"]').click();
+    document.querySelector('#lref-target').value = targetEvent.id;
+    document.querySelector('[data-ok]').click();
+    check('lore article links to another event', figure.body.includes('data-lore-link="' + targetEvent.id + '"') &&
+      !!document.querySelector('#lore-body-editor [data-lore-link="' + targetEvent.id + '"]'));
+    document.querySelector('#lore-body-editor [data-lore-link="' + targetEvent.id + '"]').click();
+    check('clicking inline lore link opens target', s().settings.activeLoreId === targetEvent.id);
+    check('lore inline html sanitizer removes unsafe markup', !BS.sanitizeLoreHtml('<img src=x onerror=alert(1)><a data-lore-link="abc" href="javascript:alert(1)">\u0442\u0435\u0441\u0442</a>').includes('onerror'));
+    BS.navigate('lore');
+    BS.Store.update((d) => { d.settings.activeLoreId = figure.id; }, 'quiet');
     document.querySelector('[data-cat="Магия"]').click();
     check('lore category filter', Array.from(document.querySelectorAll('[data-lore]')).every((el) => {
       const item = BS.byId(s().lore, el.getAttribute('data-lore'));

@@ -24,7 +24,8 @@
       '<div class="tl-card">' +
         '<div class="tl-title">' + BS.esc(l.title || 'Без названия') + '</div>' +
         '<div class="tl-meta"><span class="chip chip-purple">' + BS.esc(l.category || '') + '</span>' +
-          (l.date && hasYear(l) ? '<span class="chip chip-blue">' + BS.esc(l.date) + '</span>' : '') + '</div>' +
+          (l.date && hasYear(l) ? '<span class="chip chip-blue">' + BS.esc(l.date) + '</span>' : '') +
+          (l.lifeYears ? '<span class="chip">' + BS.esc(l.lifeYears) + '</span>' : '') + '</div>' +
         (l.summary ? '<div class="card-text" style="margin-top:6px">' + BS.esc(l.summary) + '</div>' : '') +
         (chars.length ? '<div class="link-chips" style="margin-top:8px">' + chars.map((c) =>
           '<span class="chip">' + BS.esc(c.name) + '</span>').join('') + '</div>' : '') +
